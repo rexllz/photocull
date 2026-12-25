@@ -5,8 +5,10 @@ mod model;
 mod scanner;
 mod server;
 
+use std::io::Write;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::process::Command;
+use std::time::Duration;
 
 use clap::Parser;
 use tokio::net::TcpListener;
@@ -48,9 +50,20 @@ async fn main() {
     }
 
     let url = format!("http://127.0.0.1:{}/?k={}", actual_port, app.token());
-    println!("photocull (Rust) is running. Open this link (Ctrl+C to quit):\n  {}", url);
+    println!(
+        "photocull (Rust) is running.\n  Local URL: {}\n  Press Ctrl+C (or click Quit in the page) to stop.",
+        url
+    );
+    let _ = std::io::stdout().flush();
     if !cli.no_open {
-        let _ = Command::new("open").arg(&url).spawn();
+        let open_url = url.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(80)).await;
+            match Command::new("open").arg(&open_url).status() {
+                Ok(st) if st.success() => {}
+                _ => eprintln!("Could not open browser automatically; open the Local URL above."),
+            }
+        });
     }
 
     let shutdown_app = std::sync::Arc::clone(&app);

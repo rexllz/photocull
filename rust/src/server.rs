@@ -2039,6 +2039,7 @@ async fn phone_on(app: &Arc<AppState>) -> Option<String> {
     let token = random_token();
     let url = format!("http://{}:{}/?k={}", ip, port, token);
     let qr = bridge::qr_png(&url);
+    println!("Phone access is ON.\n  Phone URL: {}", url);
     let (tx, rx) = oneshot::channel::<()>();
 
     {
@@ -2076,6 +2077,7 @@ fn phone_off(app: &AppState) {
     };
     app.inbox_notify.notify_waiters();
     if let Some(tx) = tx {
+        println!("Phone access is OFF.");
         let _ = tx.send(());
     }
 }
