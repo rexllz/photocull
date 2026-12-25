@@ -830,4 +830,47 @@ mod tests {
         assert_eq!(groups[0].shots[0].name, "2.MOV");
         assert_eq!(groups[0].shots[1].name, "1.MOV");
     }
+
+    #[test]
+    fn test_drift_does_not_chain_unrelated_bursts() {
+        let a = "0f".repeat(32);
+        let b = "f0".repeat(32);
+        let colors = [100u8, 112, 124, 136, 148];
+        let rows: Vec<FileRow> = colors
+            .iter()
+            .enumerate()
+            .map(|(i, &c)| {
+                let h = if i % 2 == 1 { &b } else { &a };
+                mk_row(&format!("/a/{}.JPG", i), h, c, i as f64, 1000 + i as i64, None, "image", None)
+            })
+            .collect();
+        let groups = group_photos(build_shots(&rows), 10, 30);
+        assert!(!groups.is_empty());
+        assert!(groups.iter().all(|g| g.shots.len() < 5));
+    }
+
+    #[test]
+    fn test_overexposed_photo_never_ranked_best() {
+        let a = "0f".repeat(32);
+        let mut r1 = mk_row("/a/over.JPG", &a, 100, 1.0, 1000, None, "image", None);
+        r1.quality = Some(json!({"v": 1, "sharp": 5000.0, "sharp_top": 5000.0, "subject": "salient",
+                                 "roll": 0.0, "roll_length": 0.9, "blown": 0.4, "crushed": 0.0, "mean": 230.0}).to_string());
+        let mut r2 = mk_row("/a/good.JPG", &a, 100, 2.0, 1000, None, "image", None);
+        r2.quality = Some(json!({"v": 1, "sharp": 500.0, "sharp_top": 500.0, "subject": "salient",
+                                 "roll": 0.2, "roll_length": 0.9, "blown": 0.0, "crushed": 0.0, "mean": 120.0}).to_string());
+        let groups = group_photos(build_shots(&[r1, r2]), 10, 30);
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].shots[0].name, "good.JPG");
+        assert_eq!(groups[0].shots[1].score.as_ref().unwrap().flag.as_deref(), Some("over"));
+    }
+
+    #[test]
+    fn test_photo_and_video_never_group_together() {
+        let a = "0f".repeat(32);
+        let rows = vec![
+            mk_row("/a/1.JPG", &a, 100, 1.0, 1000, None, "image", None),
+            mk_row("/a/2.MOV", &a, 100, 2.0, 1000, None, "video", None),
+        ];
+        assert!(group_photos(build_shots(&rows), 10, 30).is_empty());
+    }
 }

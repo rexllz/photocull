@@ -19,7 +19,7 @@ workflows:
 
 It runs entirely on your Mac: a local web page, no account, no upload, no
 cloud. Powered by a compiled **Rust** core paired with a native macOS **Swift**
-media bridge (with a zero-install Python fallback).
+media bridge.
 
 ![Review page: groups of similar shots with scores](docs/review.png)
 
@@ -32,30 +32,26 @@ media bridge (with a zero-install Python fallback).
 ## Requirements
 
 - macOS (uses Apple's ImageIO, AVFoundation and Vision frameworks)
-- Xcode command line tools (provides Swift and Python 3):
+- Xcode command line tools (provides the Swift compiler):
 
   ```sh
   xcode-select --install
   ```
 
-- **Recommended (for the fast Rust core):** Rust / Cargo (`brew install rust`
-  or `rustup`). Without Rust, `./photocull.sh` automatically falls back to the
-  built-in Python server with no extra packages required.
+- Rust / Cargo (`brew install rust` or `rustup`)
 
 ## Quick start
 
 ```sh
 git clone https://github.com/rexllz/photocull.git
 cd photocull
-
-# Recommended: build the fast Rust core once
-cargo build --release --manifest-path rust/Cargo.toml
-
 ./photocull.sh
 ```
 
-Your browser opens the start page. Choose a folder (or paste its path), wait
-for the fast initial scan, then review. Press `Ctrl+C` in the terminal to quit.
+The first run builds the Rust release binary and compiles the Swift media
+helper once, then opens the start page in your browser. Choose a folder (or
+paste its path), wait for the fast initial scan, then review. Press `Ctrl+C` in
+the terminal to quit.
 
 ![Start page](docs/welcome.png)
 
@@ -354,7 +350,7 @@ flowchart LR
 Layout:
 
 ```
-photocull.sh                launcher (runs Rust release binary, falls back to Python)
+photocull.sh                launcher (auto-builds and runs the Rust release binary)
 rust/Cargo.toml             Rust core crate manifest
 rust/src/main.rs            CLI entry and local server bootstrap
 rust/src/server.rs          async Axum server, Range streaming, phone LAN & inbox, trim + Undo
@@ -365,11 +361,7 @@ rust/src/bridge.rs          persistent Swift bridge worker pool, Trash, QR, fold
 rust/src/model.rs           shared data structures and JSON DTOs
 photocull/mediabridge.swift unified native macOS helper (ImageIO, AVFoundation, Vision, Trash, QR)
 photocull/web/index.html    single-file frontend (Photos & Videos pipes, timeline cutter, phone UI)
-photocull/*.py              zero-install Python fallback server & grouping modules
-photocull/photoscore.swift  photo quality helper (used by Python fallback)
-photocull/videopipe.swift   video analysis & trim helper (used by Python fallback)
-demo/make_demo.py           synthetic demo photos and clip
-tests/                      Python unit & HTTP tests
+demo/make_demo.py           optional synthetic demo media generator
 ```
 
 ## Privacy and safety
@@ -438,8 +430,7 @@ it is rebuilt as needed):
   container doesn't support passthrough, photocull automatically falls back to
   high-quality re-encoding.
 - Score weights and segment-detection thresholds are sensible defaults living
-  at the top of `rust/src/grouping.rs`, `photocull/mediabridge.swift`,
-  `photocull/grouping.py`, and `photocull/videos.py`.
+  at the top of `rust/src/grouping.rs` and `photocull/mediabridge.swift`.
 
 ## Command line options
 
@@ -453,11 +444,7 @@ it is rebuilt as needed):
 ## Tests
 
 ```sh
-# Rust core tests
 cargo test --manifest-path rust/Cargo.toml
-
-# Python fallback & HTTP tests
-python3 -m unittest discover -s tests
 ```
 
 ## Licence
