@@ -1,6 +1,7 @@
 mod bridge;
 mod db;
 mod grouping;
+mod log;
 mod model;
 mod scanner;
 mod server;
@@ -38,58 +39,101 @@ async fn main() {
         .map(|n| n.get())
         .unwrap_or(4);
 
-    println!("photocull v{} (Rust)", env!("CARGO_PKG_VERSION"));
+    println!();
+    println!(
+        "{} {}",
+        log::paint(&format!("{}{}", log::BOLD, log::YELLOW), "photocull"),
+        log::paint(log::DIM, &format!("v{} · Rust + Swift", env!("CARGO_PKG_VERSION")))
+    );
+    log::rule();
+
     if web_path.exists() {
-        println!("  [check] Web UI:        OK ({})", web_path.display());
+        log::check_ok("Web UI", &log::short_path(&web_path));
     } else {
-        eprintln!("  [check] Web UI:        MISSING ({})", web_path.display());
+        log::check_err("Web UI", &format!("missing ({})", web_path.display()));
         std::process::exit(1);
     }
+
     match bridge::bridge_binary() {
-        Some(bin) => println!("  [check] Media bridge:  OK ({})", bin.file_name().unwrap_or_default().to_string_lossy()),
-        None => println!("  [check] Media bridge:  UNAVAILABLE (install Xcode Command Line Tools: xcode-select --install)"),
+        Some(bin) => log::check_ok(
+            "Media bridge",
+            &format!(
+                "{} {}",
+                bin.file_name().unwrap_or_default().to_string_lossy(),
+                log::paint(log::DIM, &format!("({} CPU threads)", workers))
+            ),
+        ),
+        None => log::check_warn(
+            "Media bridge",
+            "unavailable — install Xcode Command Line Tools (xcode-select --install)",
+        ),
     }
-    println!("  [check] Cache dir:     {}", cache_dir.display());
-    println!("  [check] CPU threads:   {}", workers);
+    log::check_ok("Cache", &log::short_path(&cache_dir));
 
     let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), cli.port);
     let listener = match TcpListener::bind(addr).await {
         Ok(l) => l,
         Err(_) => {
-            eprintln!("  [error] Port {} is in use; pass --port with another number.", cli.port);
+            log::check_err(
+                "Port",
+                &format!("{} is already in use — pass --port <N>", cli.port),
+            );
             std::process::exit(1);
         }
     };
     let actual_port = listener.local_addr().map(|a| a.port()).unwrap_or(cli.port);
     let app = AppState::new(actual_port);
 
+    println!();
     {
         let g = app.inner.lock().unwrap();
-        println!(
-            "  [config] Bind:         127.0.0.1:{} (local only; phone Wi-Fi off by default)",
-            actual_port
+        log::kv(
+            "Bind",
+            &format!(
+                "127.0.0.1:{} {}",
+                actual_port,
+                log::paint(log::DIM, "(local only · phone Wi-Fi off)")
+            ),
         );
-        println!(
-            "  [config] Photo rules:  threshold={}, window={}s | Video rules: threshold={}, window={}s",
-            g.threshold, g.window, g.video_threshold, g.video_window
+        log::kv(
+            "Photos",
+            &format!("threshold {} · window {}s", g.threshold, g.window),
         );
-        println!(
-            "  [config] Auto-open:    {}",
-            if cli.no_open { "off (--no-open)" } else { "on" }
+        log::kv(
+            "Videos",
+            &format!("threshold {} · window {}s", g.video_threshold, g.video_window),
+        );
+        log::kv(
+            "Browser",
+            if cli.no_open {
+                "auto-open off (--no-open)"
+            } else {
+                "auto-open on"
+            },
         );
     }
 
     if let Some(folder) = &cli.folder {
-        println!("  [config] Startup dir:  {}", folder);
+        log::kv("Startup dir", folder);
         if let Some(err) = app.open_folder(folder, false) {
-            eprintln!("  [error] {} ({})", err, folder);
+            log::check_err("Startup dir", &format!("{} ({})", err, folder));
             std::process::exit(1);
         }
     }
 
     let url = format!("http://127.0.0.1:{}/?k={}", actual_port, app.token());
-    println!("  [ready]  Local URL:    {}", url);
-    println!("  [info]   Press Ctrl+C or click Quit in the page to stop.");
+    log::rule();
+    println!(
+        "  {}  {} {}",
+        log::paint(&format!("{}{}", log::BOLD, log::CYAN), "➜"),
+        log::paint(log::BOLD, &format!("{:<13}", "Local URL")),
+        log::paint(&format!("{}{}", log::CYAN, log::UNDERLINE), &url)
+    );
+    println!(
+        "     {}",
+        log::paint(log::DIM, "Press Ctrl+C or click Quit in the page to stop.")
+    );
+    println!();
     let _ = std::io::stdout().flush();
 
     if !cli.no_open {
@@ -97,11 +141,8 @@ async fn main() {
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_millis(80)).await;
             match Command::new("open").arg(&open_url).status() {
-                Ok(st) if st.success() => {
-                    println!("[open] Opened Web UI in default browser.");
-                    let _ = std::io::stdout().flush();
-                }
-                _ => eprintln!("[open] Could not open browser automatically; open the Local URL above."),
+                Ok(st) if st.success() => log::event("OPEN", log::GREEN, "Opened Web UI in default browser"),
+                _ => log::event_err("OPEN", "Could not open browser automatically — open Local URL above"),
             }
         });
     }
@@ -115,18 +156,17 @@ async fn main() {
     .with_graceful_shutdown(async move {
         tokio::select! {
             _ = shutdown_app.shutdown_notify.notified() => {
-                println!("[quit] Shutdown requested from Web UI.");
+                log::event("QUIT", log::YELLOW, "Shutdown requested from Web UI — stopped");
             }
             _ = tokio::signal::ctrl_c() => {
-                println!("\n[quit] Shutdown requested via Ctrl+C.");
+                println!();
+                log::event("QUIT", log::YELLOW, "Shutdown requested via Ctrl+C — stopped");
             }
         }
-        println!("[quit] photocull stopped.");
-        let _ = std::io::stdout().flush();
     })
     .await
     {
-        eprintln!("[error] Server error: {}", e);
+        log::event_err("ERR", &format!("Server error: {}", e));
         std::process::exit(1);
     }
     // Exit promptly even if background worker threads are mid-call.

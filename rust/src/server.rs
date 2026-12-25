@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
-use std::io::{Cursor, Read, Seek, SeekFrom, Write};
+use std::io::{Cursor, Read, Seek, SeekFrom};
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -26,6 +26,7 @@ use zip::{CompressionMethod, ZipWriter};
 use crate::bridge::{self, BridgeWorker};
 use crate::db::{self, strip_path, PREVIEW_CACHE_BYTES};
 use crate::grouping;
+use crate::log;
 use crate::model::{
     FileRow, Group, GroupDto, InboxFileDto, InboxItem, InboxItemDto, PayloadDto, Shot, ShotDto,
     StateDto,
@@ -240,8 +241,7 @@ impl AppState {
         let app = Arc::clone(self);
         std::thread::spawn(move || {
             let started = Instant::now();
-            println!("[scan] Opening folder: {}", resolved);
-            let _ = std::io::stdout().flush();
+            log::event("SCAN", log::BLUE, &format!("Opening {}", log::short_path(Path::new(&resolved))));
             let cache = db::cache_dir(&resolved);
             let app_prog = Arc::clone(&app);
             let res = scanner::fast_scan(&resolved, &cache, rescan, move |done, total, phase| {
@@ -281,15 +281,18 @@ impl AppState {
                             .map(|r| r.path.clone())
                             .collect();
                     }
-                    println!(
-                        "[scan] Ready in {:.2}s — {} photos ({} groups), {} videos ({} groups)",
-                        started.elapsed().as_secs_f64(),
-                        n_photos,
-                        n_pgroups,
-                        n_videos,
-                        n_vgroups
+                    log::event(
+                        "SCAN",
+                        log::GREEN,
+                        &format!(
+                            "Ready in {:.2}s — {} photos ({} groups), {} videos ({} groups)",
+                            started.elapsed().as_secs_f64(),
+                            n_photos,
+                            n_pgroups,
+                            n_videos,
+                            n_vgroups
+                        ),
                     );
-                    let _ = std::io::stdout().flush();
                     db::prune_previews(&cache, Some(&keep_ids), PREVIEW_CACHE_BYTES);
                     db::prune_thumbs(&cache, &keep_thumbs);
                     db::prune_strips(&cache, &keep_vids);
@@ -298,7 +301,7 @@ impl AppState {
                     app.spawn_background_enrichment(gen, cache);
                 }
                 Err(msg) => {
-                    eprintln!("[scan] Failed: {}", msg);
+                    log::event_err("SCAN", &format!("Failed: {}", msg));
                     let mut g = app.inner.lock().unwrap();
                     if g.scan_gen == gen {
                         g.status = "error".into();
@@ -338,8 +341,7 @@ impl AppState {
             if !todo_videos.is_empty() {
                 let total = todo_videos.len();
                 let bg_t0 = Instant::now();
-                println!("[bg] Analyzing {} video(s) in background...", total);
-                let _ = std::io::stdout().flush();
+                log::event("BG", log::CYAN, &format!("Analyzing {} video(s) in background…", total));
                 {
                     let mut g = app.inner.lock().unwrap();
                     if g.scan_gen != gen {
@@ -452,16 +454,14 @@ impl AppState {
                 }
                 g.regroup_locked();
                 g.bg_ver += 1;
-                println!("[bg] Finished analyzing {} video(s) in {:.1}s.", total, bg_t0.elapsed().as_secs_f64());
-                let _ = std::io::stdout().flush();
+                log::event("BG", log::GREEN, &format!("Finished analyzing {} video(s) in {:.1}s", total, bg_t0.elapsed().as_secs_f64()));
             }
 
             // 2. Background photo quality scoring
             if !todo_photos.is_empty() {
                 let total = todo_photos.len();
                 let bg_t0 = Instant::now();
-                println!("[bg] Scoring {} photo(s) in background...", total);
-                let _ = std::io::stdout().flush();
+                log::event("BG", log::CYAN, &format!("Scoring {} photo(s) in background…", total));
                 {
                     let mut g = app.inner.lock().unwrap();
                     if g.scan_gen != gen {
@@ -555,8 +555,7 @@ impl AppState {
                 }
                 g.regroup_locked();
                 g.bg_ver += 1;
-                println!("[bg] Finished scoring {} photo(s) in {:.1}s.", total, bg_t0.elapsed().as_secs_f64());
-                let _ = std::io::stdout().flush();
+                log::event("BG", log::GREEN, &format!("Finished scoring {} photo(s) in {:.1}s", total, bg_t0.elapsed().as_secs_f64()));
             }
 
             let mut g = app.inner.lock().unwrap();
@@ -1534,8 +1533,7 @@ async fn post_api(
                                 g.phone_inbox.drain(..drain);
                             }
                             let connected = g.phone_connected();
-                            println!("[phone] Sent {} original file(s) ({:.1} MB) to phone", sent_ids.len(), bytes as f64 / 1e6);
-                            let _ = std::io::stdout().flush();
+                            log::event("PHONE", log::MAGENTA, &format!("Sent {} original file(s) ({}) to phone", sent_ids.len(), log::fmt_size(bytes)));
                             app.inbox_notify.notify_waiters();
                             json!({
                                 "seq": seq, "count": sent_ids.len(), "skipped": skipped,
@@ -1798,8 +1796,15 @@ fn do_trash(app: &AppState, ids: &[String]) -> Value {
         .count();
     let mut failed_sorted: Vec<String> = failed.into_iter().collect();
     failed_sorted.sort();
-    println!("[trash] Moved {} file(s) to Trash{}", moved.len(), if failed_sorted.is_empty() { String::new() } else { format!(" ({} failed)", failed_sorted.len()) });
-    let _ = std::io::stdout().flush();
+    log::event(
+        "TRASH",
+        log::YELLOW,
+        &format!(
+            "Moved {} file(s) to Trash{}",
+            moved.len(),
+            if failed_sorted.is_empty() { String::new() } else { format!(" ({} failed)", failed_sorted.len()) }
+        ),
+    );
     json!({
         "trashed": gone,
         "files": moved.len(),
@@ -1916,12 +1921,15 @@ fn trim_one(app: &AppState, sid: &str, keep: &[[f64; 2]]) -> Result<(Value, Trim
         "new_size": new_row.size,
         "undo": landed.get(&orig_path).and_then(|x| x.as_ref()).is_some(),
     });
-    println!(
-        "[trim] Saved trimmed clip ({}s, {}) — original moved to Trash",
-        res.get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0),
-        res.get("preset").and_then(|v| v.as_str()).unwrap_or("ok")
+    log::event(
+        "TRIM",
+        log::CYAN,
+        &format!(
+            "Saved trimmed clip ({:.1}s · {}) — original moved to Trash",
+            res.get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0),
+            res.get("preset").and_then(|v| v.as_str()).unwrap_or("ok")
+        ),
     );
-    let _ = std::io::stdout().flush();
     let entry = TrimEntry {
         path: orig_path,
         landed,
@@ -2077,8 +2085,11 @@ async fn phone_on(app: &Arc<AppState>) -> Option<String> {
     let token = random_token();
     let url = format!("http://{}:{}/?k={}", ip, port, token);
     let qr = bridge::qr_png(&url);
-    println!("[phone] Enabled — Phone URL: {}", url);
-    let _ = std::io::stdout().flush();
+    log::event(
+        "PHONE",
+        log::MAGENTA,
+        &format!("Enabled — {}", log::paint(&format!("{}{}", log::CYAN, log::UNDERLINE), &url)),
+    );
     let (tx, rx) = oneshot::channel::<()>();
 
     {
@@ -2116,8 +2127,7 @@ fn phone_off(app: &AppState) {
     };
     app.inbox_notify.notify_waiters();
     if let Some(tx) = tx {
-        println!("[phone] Disabled.");
-        let _ = std::io::stdout().flush();
+        log::event("PHONE", log::DIM, "Disabled");
         let _ = tx.send(());
     }
 }
