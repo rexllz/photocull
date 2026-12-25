@@ -130,6 +130,7 @@ pub struct Inner {
 pub struct AppState {
     pub inner: Mutex<Inner>,
     pub inbox_notify: Notify,
+    pub shutdown_notify: Notify,
 }
 
 impl AppState {
@@ -177,6 +178,7 @@ impl AppState {
                 phone_shutdown: None,
             }),
             inbox_notify: Notify::new(),
+            shutdown_notify: Notify::new(),
         })
     }
 
@@ -1681,6 +1683,19 @@ async fn post_api(
                 .await
                 .unwrap_or_else(|_| json!({"trimmed": 0, "failed": 0, "saved": 0, "undo": false}));
             Json(res).into_response()
+        }
+        "/api/quit" => {
+            phone_off(&app);
+            {
+                let mut g = app.inner.lock().unwrap();
+                g.scan_gen += 1; // cancel any active background workers cleanly
+            }
+            let app_c = Arc::clone(&app);
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(150)).await;
+                app_c.shutdown_notify.notify_waiters();
+            });
+            Json(json!({"ok": true})).into_response()
         }
         "/api/reveal" | "/api/play" => {
             let sid = data.get("id").and_then(|v| v.as_str()).unwrap_or("");

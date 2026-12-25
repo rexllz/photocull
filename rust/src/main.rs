@@ -53,14 +53,24 @@ async fn main() {
         let _ = Command::new("open").arg(&url).spawn();
     }
 
+    let shutdown_app = std::sync::Arc::clone(&app);
     let router = build_router(app);
     if let Err(e) = axum::serve(
         listener,
         router.into_make_service_with_connect_info::<SocketAddr>(),
     )
+    .with_graceful_shutdown(async move {
+        tokio::select! {
+            _ = shutdown_app.shutdown_notify.notified() => {}
+            _ = tokio::signal::ctrl_c() => {}
+        }
+        println!("\nphotocull stopped.");
+    })
     .await
     {
         eprintln!("Server error: {}", e);
         std::process::exit(1);
     }
+    // Exit promptly even if background worker threads are mid-call.
+    std::process::exit(0);
 }

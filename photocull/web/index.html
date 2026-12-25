@@ -33,8 +33,11 @@
   button.danger:disabled { opacity: .3; cursor: default; }
   button.ghost { background: transparent; }
   .view { display: none; }
-  body[data-view="welcome"] #welcome, body[data-view="scanning"] #scanning { display: flex; }
+  body[data-view="welcome"] #welcome, body[data-view="scanning"] #scanning,
+  body[data-view="stopped"] #stopped { display: flex; }
   body[data-view="review"] #review { display: block; }
+  .quitbtn { color: var(--dim); }
+  .quitbtn:hover { border-color: var(--trash); color: #ff9eab; }
 
   /* ---------- welcome + scanning ---------- */
   .center { min-height: 100%; flex-direction: column; align-items: center; justify-content: center;
@@ -362,6 +365,14 @@
   <div class="error" id="werror"></div>
   <div id="recent" hidden><h2>Recent folders</h2><div id="recentlist"></div></div>
   <button id="back" class="ghost" hidden>Back to review</button>
+  <button id="wquit" class="ghost quitbtn mac-only" style="margin-top:22px" title="Shut down photocull server">Quit photocull</button>
+</section>
+
+<!-- ============ stopped ============ -->
+<section id="stopped" class="view center">
+  <svg class="logo"><use href="#logo"/></svg>
+  <h1 style="font-size:26px">photocull has stopped</h1>
+  <p class="lead">The local server and any phone link have been shut down. You can close this tab.</p>
 </section>
 
 <!-- ============ scanning ============ -->
@@ -404,6 +415,7 @@
       <button id="optbtn" class="ghost" aria-expanded="false">Options</button>
       <button id="dl" hidden></button>
       <button id="trash" class="danger" disabled>Move to Trash</button>
+      <button id="quit" class="ghost quitbtn mac-only" title="Shut down photocull server and disconnect phone">Quit</button>
     </div>
     <div class="row opts">
       <label class="ctl photo-only" title="How alike two shots must look to be grouped">Strict
@@ -652,6 +664,20 @@ $("pathform").onsubmit = e => { e.preventDefault(); openFolder($("path").value.t
 $("back").onclick = () => setView("review");
 $("folder").onclick = () => showWelcome();
 $("refresh").onclick = async () => { await post("/api/open", { path: state.root }); sync(true); };
+
+async function quitApp() {
+  if (!confirm("Shut down photocull?\n\nThe local server and any active phone link will stop.")) return;
+  clearTimeout(pollTimer);
+  clearInterval(phoneStatusTimer); phoneStatusTimer = null;
+  clearInterval(bgTimer); bgTimer = null;
+  try { await post("/api/quit"); } catch (e) {}
+  closeBox();
+  $("phonebox").classList.remove("open");
+  document.title = "photocull — stopped";
+  setView("stopped");
+}
+$("quit").onclick = quitApp;
+$("wquit").onclick = quitApp;
 
 /* ---------- review (dual pipeline: Photos | Videos) ---------- */
 function saveHash() {

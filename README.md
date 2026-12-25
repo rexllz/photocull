@@ -50,8 +50,8 @@ cd photocull
 
 The first run builds the Rust release binary and compiles the Swift media
 helper once, then opens the start page in your browser. Choose a folder (or
-paste its path), wait for the fast initial scan, then review. Press `Ctrl+C` in
-the terminal to quit.
+paste its path), wait for the fast initial scan, then review. Click **Quit** in
+the page (or press `Ctrl+C` in the terminal) to shut down the server.
 
 ![Start page](docs/welcome.png)
 
