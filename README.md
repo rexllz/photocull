@@ -49,9 +49,11 @@ cd photocull
 ```
 
 The first run builds the Rust release binary and compiles the Swift media
-helper once, then opens the start page in your browser. Choose a folder (or
-paste its path), wait for the fast initial scan, then review. Click **Quit** in
-the page (or press `Ctrl+C` in the terminal) to shut down the server.
+helper once, prints the local session URL in the terminal, and opens it
+automatically in your browser. Choose a folder (or paste its path), wait for
+the fast initial scan, then review. Click **Quit** in the page (Mac-only — also
+disconnects any active phone link) or press `Ctrl+C` in the terminal to stop
+the server.
 
 ![Start page](docs/welcome.png)
 
@@ -372,11 +374,12 @@ demo/make_demo.py           optional synthetic demo media generator
 - **Local only by default.** The server listens on `127.0.0.1`, so other
   devices on your network cannot reach it.
 - **Phone access is opt-in.** Only while you switch it on does the app also
-  answer on your Wi-Fi address. The phone gets its own random key (in the QR
-  code), which stops working the moment you switch phone access off. From the
+  answer on your Wi-Fi address (printing the phone URL in the terminal and
+  showing a QR code on the Mac). The phone gets its own random key, which stops
+  working the moment you switch phone access off or quit photocull. From the
   phone you can review, download and trash within the open folder only:
-  choosing folders, trimming videos, sending to phone, and toggling phone
-  access stay on the Mac.
+  choosing folders, trimming videos, sending to phone, toggling phone access,
+  and quitting the server stay on the Mac.
 - **Phone access is not encrypted.** The connection is plain HTTP inside your
   network, so files you view or download travel in the clear. Use phone access
   on Wi-Fi you trust and switch it off afterwards.

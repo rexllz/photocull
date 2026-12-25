@@ -2095,3 +2095,105 @@ pub fn build_router(app: Arc<AppState>) -> Router {
         .layer(middleware::from_fn(security_headers))
         .with_state(app)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::Ipv4Addr;
+
+    fn make_headers(host: &str, cookie: Option<&str>, x_token: Option<&str>) -> HeaderMap {
+        let mut h = HeaderMap::new();
+        h.insert(header::HOST, HeaderValue::from_str(host).unwrap());
+        if let Some(c) = cookie {
+            h.insert(header::COOKIE, HeaderValue::from_str(c).unwrap());
+        }
+        if let Some(t) = x_token {
+            h.insert("X-Token", HeaderValue::from_str(t).unwrap());
+        }
+        h
+    }
+
+    #[tokio::test]
+    async fn test_quit_requires_local_cookie_and_token_and_blocks_remote_phone() {
+        let app = AppState::new(8777);
+        let mac_tok = app.token();
+        let phone_tok = "phone-secret-token".to_string();
+        let phone_ip = "192.0.2.10".to_string();
+        {
+            let mut g = app.inner.lock().unwrap();
+            g.phone_token = Some(phone_tok.clone());
+            g.phone_ip = Some(phone_ip.clone());
+        }
+
+        let local_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 55000);
+        let remote_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(192, 0, 2, 50)), 55001);
+        let mac_cookie = format!("photocull_8777={}", mac_tok);
+        let phone_cookie = format!("photocull_8777={}", phone_tok);
+
+        // 1. Missing auth -> 403
+        let r = post_api(
+            State(Arc::clone(&app)),
+            ConnectInfo(local_addr),
+            make_headers("127.0.0.1:8777", None, None),
+            AxPath("quit".into()),
+            "{}".into(),
+        )
+        .await;
+        assert_eq!(r.status(), StatusCode::FORBIDDEN);
+
+        // 2. Cookie without X-Token (CSRF attempt) -> 403
+        let r = post_api(
+            State(Arc::clone(&app)),
+            ConnectInfo(local_addr),
+            make_headers("127.0.0.1:8777", Some(&mac_cookie), None),
+            AxPath("quit".into()),
+            "{}".into(),
+        )
+        .await;
+        assert_eq!(r.status(), StatusCode::FORBIDDEN);
+
+        // 3. DNS rebinding Host -> 403
+        let r = post_api(
+            State(Arc::clone(&app)),
+            ConnectInfo(local_addr),
+            make_headers("evil.example:8777", Some(&mac_cookie), Some(&mac_tok)),
+            AxPath("quit".into()),
+            "{}".into(),
+        )
+        .await;
+        assert_eq!(r.status(), StatusCode::FORBIDDEN);
+
+        // 4. Remote phone with valid phone credentials -> 403 (Mac-only!)
+        let r = post_api(
+            State(Arc::clone(&app)),
+            ConnectInfo(remote_addr),
+            make_headers(&format!("{}:8777", phone_ip), Some(&phone_cookie), Some(&phone_tok)),
+            AxPath("quit".into()),
+            "{}".into(),
+        )
+        .await;
+        assert_eq!(r.status(), StatusCode::FORBIDDEN);
+        assert!(app.inner.lock().unwrap().phone_token.is_some());
+
+        // 5. Valid local Mac request -> 200, revokes phone token, cancels bg jobs, notifies shutdown
+        let prev_gen = app.inner.lock().unwrap().scan_gen;
+        let waiter = app.shutdown_notify.notified();
+        let r = post_api(
+            State(Arc::clone(&app)),
+            ConnectInfo(local_addr),
+            make_headers("127.0.0.1:8777", Some(&mac_cookie), Some(&mac_tok)),
+            AxPath("quit".into()),
+            "{}".into(),
+        )
+        .await;
+        assert_eq!(r.status(), StatusCode::OK);
+        {
+            let g = app.inner.lock().unwrap();
+            assert!(g.phone_token.is_none());
+            assert!(g.scan_gen > prev_gen);
+        }
+        tokio::time::timeout(Duration::from_secs(1), waiter)
+            .await
+            .expect("shutdown_notify should fire after /api/quit");
+    }
+}
