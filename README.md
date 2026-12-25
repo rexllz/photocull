@@ -49,11 +49,12 @@ cd photocull
 ```
 
 The first run builds the Rust release binary and compiles the Swift media
-helper once, prints the local session URL in the terminal, and opens it
-automatically in your browser. Choose a folder (or paste its path), wait for
-the fast initial scan, then review. Click **Quit** in the page (Mac-only — also
-disconnects any active phone link) or press `Ctrl+C` in the terminal to stop
-the server.
+helper once, prints a startup health check, config summary and local session
+URL in the terminal (with live timestamped event logs as you scan, trim or
+connect a phone), and opens the Web UI automatically in your browser. Choose a
+folder (or paste its path), wait for the fast initial scan, then review. Click
+**Quit** in the page (Mac-only — also disconnects any active phone link), run
+`./photocull.sh stop`, or press `Ctrl+C` in the terminal to stop the server.
 
 ![Start page](docs/welcome.png)
 
@@ -360,6 +361,7 @@ rust/src/scanner.rs         parallel directory walk, fast ingest, qhash, backgro
 rust/src/grouping.rs        photo & video grouping, LSH banding, scoring, and ranking
 rust/src/db.rs              SQLite WAL cache and cache pruning
 rust/src/bridge.rs          persistent Swift bridge worker pool, Trash, QR, folder picker
+rust/src/log.rs             TTY-aware formatted startup checks and runtime event logs
 rust/src/model.rs           shared data structures and JSON DTOs
 photocull/mediabridge.swift unified native macOS helper (ImageIO, AVFoundation, Vision, Trash, QR)
 photocull/web/index.html    single-file frontend (Photos & Videos pipes, timeline cutter, phone UI)
