@@ -438,11 +438,15 @@ it is rebuilt as needed):
 ## Command line options
 
 ```
-./photocull.sh [folder] [--port N] [--no-open]
+./photocull.sh [run] [folder] [--port N] [--no-open]
+./photocull.sh stop
 
 --port N     port for the page (default 8777)
 --no-open    don't open the browser; use the printed link
 ```
+
+To run `photocull run` / `photocull stop` from any folder, symlink the launcher
+into your `PATH` (e.g. `ln -sfn "$PWD/photocull.sh" ~/.local/bin/photocull`).
 
 ## Tests
 
