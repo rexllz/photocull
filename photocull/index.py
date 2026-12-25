@@ -39,13 +39,16 @@ CREATE TABLE IF NOT EXISTS files (
     thumb TEXT,
     kind  TEXT NOT NULL,
     color TEXT,
-    quality TEXT
+    quality TEXT,
+    video_meta TEXT
 )
 """
 COLUMNS = ("path", "size", "mtime", "taken", "w", "h", "dhash", "qhash", "thumb", "kind", "color",
-           "quality")
+           "quality", "video_meta")
 QUALITY_VERSION = 1            # bump when photoscore.swift changes what it measures
+VIDEO_VERSION = 1              # bump when videopipe.swift changes what it measures
 SCORER_SOURCE = Path(__file__).parent / "photoscore.swift"
+VIDEO_PIPE_SOURCE = Path(__file__).parent / "videopipe.swift"
 HASH_SIDE = 16                 # 16x16 comparisons -> 256-bit shape fingerprint
 HASH_HEX = HASH_SIDE * HASH_SIDE // 4
 COLOR_GRID = 4                 # 4x4 grid of average colours
@@ -57,6 +60,7 @@ def cache_dir(root):
     d = Path.home() / "Library" / "Caches" / "photocull" / key
     (d / "thumbs").mkdir(parents=True, exist_ok=True)
     (d / "previews").mkdir(exist_ok=True)
+    (d / "strips").mkdir(exist_ok=True)
     return d
 
 
@@ -64,7 +68,7 @@ def open_db(cache):
     db = sqlite3.connect(str(cache / "index.db"), check_same_thread=False)
     db.execute(SCHEMA)
     have = [c[1] for c in db.execute("PRAGMA table_info(files)")]
-    for column in ("color", "quality"):  # cache made by an older version
+    for column in ("color", "quality", "video_meta"):  # cache made by an older version
         if column not in have:
             db.execute("ALTER TABLE files ADD COLUMN %s TEXT" % column)
     return db
@@ -224,7 +228,7 @@ def _process(path, kind, st, thumbs):
     return {"path": path, "size": st.st_size, "mtime": st.st_mtime,
             "taken": taken or st.st_mtime, "w": w, "h": h, "dhash": dhash,
             "qhash": None, "thumb": thumb if ok else None, "kind": kind, "color": color,
-            "quality": None}
+            "quality": None, "video_meta": None}
 
 
 def _refingerprint(row):
@@ -272,6 +276,22 @@ def prune_previews(cache, keep_ids=None, limit=PREVIEW_CACHE_BYTES):
 def prune_thumbs(cache, keep):
     """Delete thumbnails no file refers to any more."""
     for f in (Path(cache) / "thumbs").glob("*.jpg"):
+        if str(f) not in keep:
+            try:
+                f.unlink()
+            except OSError:
+                pass
+
+
+def strip_path(cache, path):
+    """Filmstrip JPEG path for a video in the library cache."""
+    return str(Path(cache) / "strips" / (hashlib.sha1(path.encode()).hexdigest() + ".jpg"))
+
+
+def prune_strips(cache, keep_video_paths):
+    """Delete video filmstrips no video refers to any more."""
+    keep = {strip_path(cache, p) for p in keep_video_paths}
+    for f in (Path(cache) / "strips").glob("*.jpg"):
         if str(f) not in keep:
             try:
                 f.unlink()
@@ -336,21 +356,132 @@ def scan(root, db, cache, progress=None, rescan=False):
                 progress(done, total, "Reading new files")
     db.commit()
     score_quality(rows, db, progress)
+    analyze_videos(rows, db, cache, progress)
     return rows
 
 
-def scorer_binary():
-    """Path to the compiled photoscore helper, building it on first use. None if it can't be built."""
-    tag = hashlib.sha1(SCORER_SOURCE.read_bytes()).hexdigest()[:10]
-    out = Path.home() / "Library" / "Caches" / "photocull" / "bin" / ("photoscore-" + tag)
+def _compile_swift(source, name):
+    """Compile a Swift helper into ~/Library/Caches/photocull/bin, cached by source hash."""
+    if not source.exists():
+        return None
+    tag = hashlib.sha1(source.read_bytes()).hexdigest()[:10]
+    out = Path.home() / "Library" / "Caches" / "photocull" / "bin" / ("%s-%s" % (name, tag))
     if out.exists():
         return str(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     try:
-        _run(["swiftc", "-O", "-o", str(out), str(SCORER_SOURCE)], timeout=600)
+        _run(["swiftc", "-O", "-o", str(out), str(source)], timeout=600)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return str(out) if out.exists() else None
+
+
+def scorer_binary():
+    """Path to the compiled photoscore helper, building it on first use. None if it can't be built."""
+    return _compile_swift(SCORER_SOURCE, "photoscore")
+
+
+def videopipe_binary():
+    """Path to the compiled videopipe helper, building it on first use. None if it can't be built."""
+    return _compile_swift(VIDEO_PIPE_SOURCE, "videopipe")
+
+
+def _has_video_meta(row, cache):
+    try:
+        meta = json.loads(row["video_meta"]) if row.get("video_meta") else None
+        if not meta or meta.get("v") != VIDEO_VERSION:
+            return False
+        if meta.get("strip_n", 0) > 0 and not os.path.exists(strip_path(cache, row["path"])):
+            return False
+        return True
+    except ValueError:
+        return False
+
+
+def analyze_videos(rows, db, cache, progress=None, workers=3):
+    """Sample frames, generate filmstrips, and detect meaningless segments for videos."""
+    todo = [r for r in rows if r["kind"] == "video" and "\n" not in r["path"]
+            and not _has_video_meta(r, cache)]
+    if not todo:
+        return
+    if progress:
+        progress(0, len(todo), "Preparing the video analyzer")
+    binary = videopipe_binary()
+    if not binary:
+        return
+    (Path(cache) / "strips").mkdir(exist_ok=True)
+    results = queue.Queue()
+
+    def work(batch):
+        proc = subprocess.Popen([binary, "analyze"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, universal_newlines=True)
+        try:
+            for row in batch:
+                measured = None
+                try:
+                    req = json.dumps({"path": row["path"], "strip": strip_path(cache, row["path"])})
+                    proc.stdin.write(req + "\n")
+                    proc.stdin.flush()
+                    line = proc.stdout.readline()
+                    if line:
+                        measured = json.loads(line)
+                        measured.pop("path", None)
+                except (OSError, ValueError):
+                    pass
+                results.put((row, measured))
+                if proc.poll() is not None:
+                    break
+        finally:
+            proc.kill()
+            results.put(None)
+
+    workers = min(workers, len(todo))
+    for k in range(workers):
+        threading.Thread(target=work, args=(todo[k::workers],), daemon=True).start()
+    done = finished = 0
+    while finished < workers:
+        item = results.get()
+        if item is None:
+            finished += 1
+            continue
+        row, measured = item
+        done += 1
+        if measured and "error" not in measured:
+            if measured.get("w"):
+                row["w"] = measured["w"]
+            if measured.get("h"):
+                row["h"] = measured["h"]
+            if measured.get("taken"):
+                row["taken"] = measured["taken"]
+            row["video_meta"] = json.dumps(measured)
+            _save(db, row)
+            if done % 10 == 0:
+                db.commit()
+        if progress:
+            progress(done, len(todo), "Analyzing video scenes and junk segments")
+    db.commit()
+
+
+def reprocess_video(path, db, cache):
+    """Re-index a single video file after trimming and return its updated row."""
+    st = os.stat(path)
+    row = _process(path, "video", st, Path(cache) / "thumbs")
+    _save(db, row)
+    db.commit()
+    analyze_videos([row], db, cache)
+    return row
+
+
+def trim_video(src, dst, keep_ranges):
+    """Export kept [[start, end], ...] ranges of src to dst using AVFoundation."""
+    binary = videopipe_binary()
+    if not binary:
+        return {"error": "Swift compiler is required to trim videos."}
+    try:
+        proc = _run([binary, "trim", src, dst, json.dumps(keep_ranges)], timeout=600)
+        return json.loads(proc.stdout.decode("utf-8", "replace") or "{}")
+    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        return {"error": "Trim failed: %s" % exc}
 
 
 def _has_quality(row):

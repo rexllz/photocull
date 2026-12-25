@@ -6,10 +6,12 @@ from photocull.index import dhash_rows
 
 
 def row(path, dhash, taken=0.0, size=1000, qhash=None, w=6000, h=4000, kind="image", color=100,
-        quality=None):
+        quality=None, video_meta=None):
     return {"path": path, "size": size, "mtime": taken, "taken": taken, "w": w, "h": h,
             "dhash": "%064x" % dhash, "qhash": qhash, "thumb": None, "kind": kind,
-            "color": "%02x" % color * 48, "quality": json.dumps(quality) if quality else None}
+            "color": "%02x" % color * 48,
+            "quality": json.dumps(quality) if quality else None,
+            "video_meta": json.dumps(video_meta) if video_meta else None}
 
 
 def quality(sharp=1000, roll=0.0, line=0.9, blown=0.0, mean=120, subject="salient"):
@@ -115,21 +117,84 @@ class VideoTest(unittest.TestCase):
             found = sorted((os.path.basename(p), k) for p, k in index.find_media(d))
         self.assertEqual(found, [("a.JPG", "image"), ("b.MOV", "video"), ("c.mp4", "video")])
 
-    def test_videos_are_listed_but_never_grouped_or_premarked(self):
+    def test_video_pipeline_separates_from_photos_and_ranks_best_take(self):
         from photocull import server
+        kf_a = [{"t": 1.0, "dhash": "%064x" % A, "color": "64" * 48}]
+        kf_b = [{"t": 1.0, "dhash": "%064x" % B, "color": "c8" * 48}]
+        vm_junk = {"v": 1, "duration": 1.5, "usable_ratio": 0.1, "cut_seconds": 1.35,
+                   "junk_clip": True, "needs_trim": False, "sharp": 400, "exposure": 90,
+                   "stability": 40, "reasons": ["floor"], "keyframes": kf_a, "segments": []}
+        vm_good = {"v": 1, "duration": 12.0, "usable_ratio": 0.85, "cut_seconds": 1.8,
+                   "junk_clip": False, "needs_trim": True, "sharp": 500, "exposure": 95,
+                   "stability": 92, "reasons": ["floor"], "keyframes": kf_a,
+                   "segments": [{"start": 0.0, "end": 1.8, "cut": True, "reason": "floor"},
+                                {"start": 1.8, "end": 12.0, "cut": False, "reason": ""}]}
+        vm_other = {"v": 1, "duration": 8.0, "usable_ratio": 1.0, "cut_seconds": 0.0,
+                    "junk_clip": False, "needs_trim": False, "sharp": 450, "exposure": 90,
+                    "stability": 90, "reasons": [], "keyframes": kf_b, "segments": []}
         app = server.App()
         app.status, app.root = "ready", "/a"
-        # Two byte-identical videos: still not offered as duplicates.
-        app.rows = [row("/a/1.MOV", A, taken=1, qhash="same", kind="video"),
-                    row("/a/1 copy.MOV", A, taken=2, qhash="same", kind="video"),
-                    row("/a/2.JPG", B, taken=3)]
+        app.rows = [
+            row("/a/1.MOV", A, taken=10, size=2000, kind="video", video_meta=vm_junk),
+            row("/a/2.MOV", A, taken=40, size=9000, kind="video", video_meta=vm_good),
+            row("/a/3.MOV", B, taken=900, size=5000, kind="video", video_meta=vm_other),
+            row("/a/4.JPG", A, taken=11, size=1000),
+        ]
         app._group()
+        # Photo pipeline stays isolated from videos.
         self.assertEqual(app.groups, [])
-        self.assertEqual([s["name"] for s in app.videos], ["1.MOV", "1 copy.MOV"])
-        self.assertEqual([s["name"] for s in app.singles], ["2.JPG"])
-        payload = app.payload()
-        self.assertFalse(any(v["suggest"] for v in payload["videos"]))
-        self.assertEqual(app.state()["videos"], 2)
+        self.assertEqual([s["name"] for s in app.singles], ["4.JPG"])
+        # Video pipeline groups the two retakes of scene A and ranks the usable take best.
+        self.assertEqual(len(app.video_groups), 1)
+        self.assertEqual([s["name"] for s in app.video_groups[0]["shots"]], ["2.MOV", "1.MOV"])
+        self.assertEqual([s["name"] for s in app.video_singles], ["3.MOV"])
+        st = app.state()
+        self.assertEqual(st["photos"], 1)
+        self.assertEqual(st["videos"], 3)
+        self.assertEqual(st["needs_trim"], 1)
+        self.assertEqual(st["junk_videos"], 1)
+
+    def test_video_trim_replaces_in_place_and_supports_undo(self):
+        import os
+        import shutil
+        import tempfile
+        from unittest import mock
+        from photocull import index, server
+        with tempfile.TemporaryDirectory() as d:
+            trash = os.path.join(d, "Trash")
+            os.mkdir(trash)
+            orig = os.path.join(d, "clip.MOV")
+            with open(orig, "wb") as f:
+                f.write(b"original-video-bytes" * 100)
+            app = server.App()
+            app.status, app.root = "ready", d
+            app.rows = [row(orig, A, taken=10, size=2000, kind="video")]
+            app._group()
+            sid = app.videos[0]["id"]
+
+            def fake_trim(src, dst, keep):
+                with open(dst, "wb") as f:
+                    f.write(b"trimmed-video")
+                return {"ok": True, "duration": 4.2, "preset": "passthrough"}
+
+            def fake_trash(paths):
+                landed = {}
+                for p in paths:
+                    landed[p] = os.path.join(trash, os.path.basename(p))
+                    shutil.move(p, landed[p])
+                return [], landed
+
+            with mock.patch.object(index, "trim_video", fake_trim), \
+                 mock.patch.object(server, "move_to_trash", fake_trash):
+                res = app.trim_video(sid, [[1.5, 5.7]])
+            self.assertTrue(res["ok"])
+            self.assertTrue(res["undo"])
+            self.assertEqual(open(orig, "rb").read(), b"trimmed-video")
+            # Undo restores the exact original video from Trash.
+            undone = app.undo()
+            self.assertEqual(undone["restored"], 1)
+            self.assertEqual(undone["kind"], "trim")
+            self.assertEqual(open(orig, "rb").read(), b"original-video-bytes" * 100)
 
 
 class UndoTest(unittest.TestCase):
@@ -331,6 +396,104 @@ class PhoneAccessTest(unittest.TestCase):
         self.app.phone_on()
         self.assertNotEqual(self.app.phone_token, old)
         self.assertEqual(self.phone("GET", "/api/state", old), 403)
+
+    def test_send_to_phone_and_long_poll_inbox(self):
+        import http.client
+        import os
+        import tempfile
+        import threading
+        import time
+
+        def fetch_json(host, method, path, key, body=None):
+            conn = http.client.HTTPConnection(host, self.port, timeout=5)
+            headers = {"Cookie": "photocull_%d=%s" % (self.port, key), "X-Token": key}
+            conn.request(method, path, body=body, headers=headers)
+            resp = conn.getresponse()
+            raw = resp.read()
+            conn.close()
+            return resp.status, json.loads(raw) if resp.status == 200 else None
+
+        with tempfile.TemporaryDirectory() as d:
+            self.app.root = d
+            for i, name in enumerate(["A.JPG", "B.JPG"]):
+                p = os.path.join(d, name)
+                with open(p, "wb") as f:
+                    f.write(b"img" * (100 + i))
+                self.app.shots["s%d" % i] = {
+                    "id": "s%d" % i, "name": name, "video": False,
+                    "rep": {"path": p, "thumb": None, "size": 300 + 3 * i},
+                }
+
+            # Cannot send before phone access is switched on.
+            status, body = fetch_json("127.0.0.1", "POST", "/api/phone/send",
+                                      self.app.token, '{"ids": ["s0"]}')
+            self.assertEqual(status, 200)
+            self.assertIn("error", body)
+
+            self.assertIsNone(self.app.phone_on())
+            pkey = self.app.phone_token
+
+            # Access boundaries: phone cannot send; Mac cannot read phone inbox.
+            self.assertEqual(self.phone("POST", "/api/phone/send", pkey, '{"ids": ["s0"]}'), 403)
+            self.assertEqual(self.request("127.0.0.1", "GET", "/api/phone/inbox?init=1", self.app.token), 403)
+
+            # Queued before phone connects -> delivered once on init=1.
+            status, sent = fetch_json("127.0.0.1", "POST", "/api/phone/send",
+                                      self.app.token, '{"ids": ["s0"]}')
+            self.assertEqual(status, 200)
+            self.assertEqual(sent["count"], 1)
+            self.assertEqual(sent["sent_ids"], ["s0"])
+            self.assertEqual(sent["skipped"], 0)
+            self.assertFalse(sent["connected"])
+            self.assertEqual(self.app.state()["phone_sent"], ["s0"])
+
+            # Re-sending an already-sent shot is skipped and does not queue a duplicate.
+            status, dup = fetch_json("127.0.0.1", "POST", "/api/phone/send",
+                                     self.app.token, '{"ids": ["s0"]}')
+            self.assertEqual(status, 200)
+            self.assertEqual(dup["count"], 0)
+            self.assertEqual(dup["skipped"], 1)
+            self.assertEqual(dup["sent_ids"], [])
+
+            status, inbox = fetch_json(self.LAN, "GET", "/api/phone/inbox?init=1", pkey)
+            self.assertEqual(status, 200)
+            self.assertEqual(len(inbox["items"]), 1)
+            self.assertEqual(inbox["items"][0]["ids"], ["s0"])
+            self.assertEqual(inbox["items"][0]["files"],
+                             [{"id": "s0", "name": "A.JPG", "bytes": 300, "video": False}])
+            seq = inbox["seq"]
+
+            # Reloading the phone does not redeliver already-delivered items.
+            status, inbox2 = fetch_json(self.LAN, "GET", "/api/phone/inbox?init=1", pkey)
+            self.assertEqual(status, 200)
+            self.assertEqual(inbox2["items"], [])
+
+            # Long-poll wakes up immediately when Mac sends a mix of already-sent and new shots;
+            # only the unsent original file (s1) is pushed.
+            got = {}
+            def waiter():
+                got["res"] = fetch_json(self.LAN, "GET", "/api/phone/inbox?after=%d&wait=5" % seq, pkey)
+            t = threading.Thread(target=waiter, daemon=True)
+            t.start()
+            deadline = time.monotonic() + 2.0
+            while self.app.phone_waiters == 0 and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertTrue(self.app.state()["phone_connected"])
+
+            t0 = time.monotonic()
+            status, sent2 = fetch_json("127.0.0.1", "POST", "/api/phone/send",
+                                       self.app.token, '{"ids": ["s0", "s1", "s0"]}')
+            t.join(timeout=2.0)
+            self.assertLess(time.monotonic() - t0, 2.0)
+            self.assertEqual(status, 200)
+            self.assertTrue(sent2["connected"])
+            self.assertEqual(sent2["count"], 1)
+            self.assertEqual(sent2["skipped"], 1)
+            self.assertEqual(sent2["sent_ids"], ["s1"])
+            self.assertEqual(got["res"][0], 200)
+            self.assertEqual(got["res"][1]["items"][0]["files"],
+                             [{"id": "s1", "name": "B.JPG", "bytes": 303, "video": False}])
+            self.assertEqual(self.app.state()["phone_sent"], ["s0", "s1"])
 
 
 class DownloadTest(unittest.TestCase):

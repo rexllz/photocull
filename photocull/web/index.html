@@ -8,7 +8,7 @@
   :root {
     --bg: #0e1012; --panel: #17191d; --raised: #1f2227; --line: #2a2e35; --line2: #3a4049;
     --text: #eceef1; --dim: #99a1ab; --faint: #6b727c;
-    --keep: #35c98a; --trash: #f25d70; --accent: #f3b33d; --focus: #6aaeff;
+    --keep: #35c98a; --trash: #f25d70; --accent: #f3b33d; --focus: #6aaeff; --video: #4fd1e5;
     --radius: 12px;
   }
   * { box-sizing: border-box; }
@@ -77,10 +77,18 @@
   #folder { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--dim); }
   #stats { flex: 1; min-width: 180px; color: var(--dim); text-align: right; }
   #stats b { color: var(--text); font-weight: 600; }
+  #bgbadge { font-size: 12px; color: var(--video); background: #10323a; border: 1px solid #246a79;
+             border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+  #bgbadge[hidden] { display: none; }
   .seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 2px; }
   .seg button { border: 0; background: transparent; border-radius: 7px; padding: 4px 12px; color: var(--dim); }
   .seg button.on { background: var(--raised); color: var(--text); box-shadow: 0 0 0 1px var(--line2); }
   .seg button i { font-style: normal; color: var(--faint); margin-left: 5px; font-size: 12px; }
+  #pipes button.on[data-pipe="photos"] { background: #362a10; color: var(--accent); box-shadow: 0 0 0 1px #6a5019; }
+  #pipes button.on[data-pipe="videos"] { background: #10323a; color: var(--video); box-shadow: 0 0 0 1px #246a79; }
+  body.pipe-videos #filters, body:not(.pipe-videos) #vfilters { display: none; }
+  body.pipe-videos .photo-only, body:not(.pipe-videos) .video-only { display: none; }
+  body.remote .mac-only { display: none !important; }
   .ctl { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; }
   .ctl input[type=range] { width: 130px; accent-color: var(--accent); }
   .ctl select { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
@@ -99,7 +107,26 @@
   .badge.unique { background: #2a2d33; color: #c9ced6; }
   .badge.every { background: #2b2540; color: #c8b8ff; }
   .badge.videos { background: #13323a; color: #8fe1f2; }
+  .badge.trim { background: #3b2416; color: #ffb37b; }
   .tag.kept { color: #c8b8ff; border-color: #6b5aa8; }
+  .tag.cut { color: #ffb37b; border-color: #8a4b26; background: #2b1a10; }
+  .tag.junk { color: #ff8b9a; border-color: #8a2c3a; background: #36161d; }
+  .tile .dur { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,.72); border-radius: 5px;
+               padding: 1px 7px; font-size: 11px; font-weight: 600; color: var(--text); }
+  .tile.hasnum .dur { top: 30px; }
+  .tile .minibar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; display: flex; background: #000; pointer-events: none; }
+  .tile .minibar span.k { background: var(--keep); opacity: .8; }
+  .tile .minibar span.c { background: var(--trash); }
+  .tile .picbr { position: absolute; bottom: 8px; right: 8px; display: flex; gap: 4px; align-items: center; }
+  .tile .zoom, .tile .trimbtn { position: static; padding: 2px 9px; font-size: 12px;
+                                background: rgba(0,0,0,.76); border-color: rgba(255,255,255,.18); opacity: 0; }
+  .tile .trimbtn { color: #ffd1a6; border-color: rgba(255,179,123,.45); }
+  .tile:hover .zoom, .tile .zoom:focus-visible,
+  .tile:hover .trimbtn, .tile .trimbtn:focus-visible,
+  .tile.needstrim .trimbtn { opacity: 1; }
+  #autotrim { background: #2e2114; border-color: #8a5b2b; color: #ffd1a6; font-weight: 600; }
+  #autotrim:hover { background: #3d2c1b; }
+  #markjunk { border-color: #7c303c; color: #ff9eab; }
   .ghead .onebyone { background: var(--focus); border-color: var(--focus); color: #06182c; font-weight: 600; }
   .gmeta { color: var(--dim); flex: 1; }
   .gwarn { color: var(--accent); font-weight: 600; }
@@ -127,9 +154,6 @@
   .tile.marked .state { background: var(--trash); color: #fff; }
   .tile .num { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,.6); border-radius: 5px;
                padding: 1px 7px; font-size: 11px; color: var(--dim); }
-  .tile .zoom { position: absolute; bottom: 8px; right: 8px; padding: 2px 9px; font-size: 12px;
-                background: rgba(0,0,0,.72); border-color: rgba(255,255,255,.18); opacity: 0; }
-  .tile:hover .zoom, .tile .zoom:focus-visible { opacity: 1; }
   .score { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
   .score .total { font-weight: 700; font-size: 13px; border-radius: 5px; padding: 0 7px; min-width: 30px; text-align: center; }
   .score .good { background: #12392a; color: var(--keep); }
@@ -159,6 +183,55 @@
   #boxstage img, #boxstage video { max-width: 100%; max-height: 100%; border-radius: 4px; }
   #boxprev, #boxnext { font-size: 18px; line-height: 1; padding: 5px 13px; }
 
+  /* ---------- interactive video timeline cutter ---------- */
+  #trimmer { background: var(--panel); border-top: 1px solid var(--line2); padding: 10px 20px 14px;
+             display: flex; flex-direction: column; gap: 8px; }
+  #trimmer[hidden] { display: none; }
+  .trimbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .trimbar button { padding: 4px 10px; font-size: 13px; }
+  .trimbar .sep { width: 1px; height: 18px; background: var(--line2); margin: 0 2px; }
+  #trimsummary { flex: 1; min-width: 190px; font-size: 13px; color: var(--dim); }
+  #trimsummary b { color: var(--text); }
+  #trimtime { font: 12px ui-monospace, Menlo, monospace; color: var(--video); margin-right: 4px; }
+  #trimspeed button { padding: 3px 8px; font-size: 12px; }
+  .trimchk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); cursor: pointer; }
+  #trimcutrange.armed { background: #40202a; border-color: var(--trash); color: #ffb3be; font-weight: 600; }
+  #trimapply { background: var(--video); border-color: var(--video); color: #041d22; font-weight: 700; }
+  #trimapplynext { background: #143f48; border-color: var(--video); color: var(--video); font-weight: 600; }
+  #trimapply:disabled, #trimapplynext:disabled, #trimundo:disabled { opacity: .35; cursor: default; }
+  #stripruler { display: flex; justify-content: space-between; font: 11px ui-monospace, Menlo, monospace;
+                color: var(--faint); user-select: none; cursor: ew-resize; padding: 3px 0; touch-action: none; }
+  #stripwrap { position: relative; height: 74px; border-radius: 8px; overflow: hidden;
+               background-color: #08090a; background-size: 100% 100%; background-repeat: no-repeat;
+               border: 1px solid var(--line2); display: flex; user-select: none; touch-action: none; }
+  .segblk { position: relative; height: 100%; cursor: pointer; border-right: 1px solid rgba(255,255,255,.18);
+            display: flex; flex-direction: column; justify-content: space-between; padding: 4px 6px;
+            overflow: hidden; transition: background .12s; }
+  .segblk:last-child { border-right: 0; }
+  .segblk.keep { background: rgba(53,201,138,.10); box-shadow: inset 0 3px 0 var(--keep); }
+  .segblk.keep:hover { background: rgba(53,201,138,.22); }
+  .segblk.cut { background: repeating-linear-gradient(-45deg, rgba(242,93,112,.48), rgba(242,93,112,.48) 8px,
+                            rgba(110,18,30,.58) 8px, rgba(110,18,30,.58) 16px);
+                box-shadow: inset 0 3px 0 var(--trash); }
+  .segblk.cut:hover { filter: brightness(1.12); }
+  .segtag { align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: .03em;
+            padding: 1px 5px; border-radius: 4px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .segblk.keep .segtag { background: rgba(5,40,26,.82); color: var(--keep); }
+  .segblk.cut .segtag { background: rgba(45,8,14,.88); color: #ffb3be; }
+  .segdur { font: 10px ui-monospace, Menlo, monospace; color: #fff; text-shadow: 0 1px 3px #000;
+            white-space: nowrap; }
+  .seghandle { position: absolute; top: 0; bottom: 0; width: 14px; margin-left: -7px; z-index: 4;
+               cursor: ew-resize; display: flex; align-items: center; justify-content: center; }
+  .seghandle::after { content: ""; width: 3px; height: 34px; border-radius: 2px;
+                      background: rgba(255,255,255,.72); box-shadow: 0 0 4px #000; transition: transform .1s, background .1s; }
+  .seghandle:hover::after, .seghandle.drag::after { background: var(--video); transform: scaleX(1.5) scaleY(1.25); }
+  #cutinmark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent);
+               box-shadow: 0 0 6px #000; pointer-events: none; z-index: 3; }
+  #cutinmark[hidden] { display: none; }
+  #playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff;
+              box-shadow: 0 0 6px #000; pointer-events: none; left: 0; z-index: 5; }
+  .trimhint { font-size: 12px; color: var(--faint); }
+
   #phonebox { position: fixed; inset: 0; background: rgba(0,0,0,.8); z-index: 25; display: none;
               align-items: center; justify-content: center; padding: 20px; }
   #phonebox.open { display: flex; }
@@ -177,14 +250,41 @@
   .notice button { padding: 2px 10px; font-size: 12px; background: transparent; border-color: #8a6a22; color: inherit; }
   .notice[hidden], body:not(.remote) #netnote { display: none; }
 
-  /* Choosing shots to download to the phone. */
-  .tile .pick { position: absolute; bottom: 8px; left: 8px; padding: 2px 9px; font-size: 12px;
-                background: rgba(0,0,0,.72); border-color: rgba(255,255,255,.18); }
+  /* Choosing shots to download on the phone, or to send to the phone from the Mac. */
+  .tile .picbl { position: absolute; bottom: 8px; left: 8px; display: flex; gap: 4px; align-items: center; }
+  .tile .pick, .tile .sendone { padding: 2px 9px; font-size: 12px;
+                                background: rgba(0,0,0,.72); border-color: rgba(255,255,255,.18); }
+  body.phone-on .tile .pick { padding: 2px 7px; min-width: 26px; }
   .tile.picked .pick { background: var(--focus); border-color: var(--focus); color: #06182c; font-weight: 600; }
   .tile.picked { outline: 2px solid var(--focus); outline-offset: 2px; }
-  #dl { background: var(--focus); border-color: var(--focus); color: #06182c; font-weight: 600; }
-  body:not(.remote) .tile .pick, body:not(.remote) #dl, body:not(.remote) #boxopen,
-  body:not(.remote) #boxdl { display: none; }
+  .tile.sent .sendone { background: #12392a; border-color: var(--keep); color: var(--keep); font-weight: 600; }
+  .tile.sent .pick { display: none; }
+  #dl, #boxsend, #inboxdl { background: var(--focus); border-color: var(--focus); color: #06182c; font-weight: 600; }
+  #boxsend:disabled { background: #12392a; border-color: var(--keep); color: var(--keep); opacity: 1; cursor: default; }
+  body:not(.remote):not(.phone-on) .tile .picbl, body:not(.remote):not(.phone-on) #dl,
+  body:not(.phone-on) .tile .sendone, body.remote .tile .sendone,
+  body:not(.remote) #boxopen, body:not(.remote) #boxdl,
+  body:not(.phone-on) #boxsend, body.remote #boxsend { display: none; }
+
+  #inbox { position: fixed; left: 12px; right: 12px; bottom: 16px; max-width: 560px; margin: 0 auto; z-index: 28;
+           background: var(--panel); border: 1px solid var(--focus); border-radius: 12px; padding: 10px 12px;
+           display: flex; flex-direction: column; gap: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+  #inbox[hidden] { display: none; }
+  .inboxtop { display: flex; align-items: center; gap: 10px; }
+  #inboxthumb { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: #08090a; flex-shrink: 0; }
+  #inboxtext { flex: 1; min-width: 0; font-size: 13px; }
+  #inboxtext b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #inboxtext span { color: var(--dim); font-size: 12px; }
+  .inboxbtns { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+  #inboxclose { border: 0; padding: 4px 6px; }
+  #inboxlist { max-height: 180px; overflow-y: auto; border-top: 1px solid var(--line); padding-top: 6px;
+               display: flex; flex-direction: column; gap: 5px; }
+  #inboxlist[hidden] { display: none; }
+  .inboxitem { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .inboxitem .iname { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inboxitem .imeta { color: var(--dim); white-space: nowrap; }
+  .inboxitem button { padding: 2px 8px; font-size: 12px; }
+  .inboxitem.done .iname { color: var(--dim); }
 
   /* Signed in from a phone: folder choice, Finder and the phone switch stay on the Mac. */
   body.remote #phone, body.remote #boxreveal, body.remote #boxplay, body.remote #pick, body.remote .or,
@@ -200,9 +300,9 @@
     #stats { flex-basis: 100%; text-align: left; order: 5; font-size: 13px; }
     #trash { margin-left: auto; }
     /* Tabs: two even rows instead of one row wider than the screen. */
-    #filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
-    #filters button { padding: 6px 2px; white-space: nowrap; font-size: 13px; }
-    #filters .long { display: none; }
+    #filters, #vfilters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+    #filters button, #vfilters button { padding: 6px 2px; white-space: nowrap; font-size: 13px; }
+    #filters .long, #vfilters .long { display: none; }
     #folder { margin-right: auto; }
     #optbtn { display: inline-block; }
     #optbtn[aria-expanded="true"] { border-color: var(--focus); color: var(--focus); }
@@ -221,7 +321,8 @@
     body.size-s .tile .num { display: none; }
     body.size-s .tile .cap { padding: 5px 6px; }
     body.size-s .tile .name { font-size: 11px; }
-    body.size-s .tile .zoom, body.size-s .tile .pick { font-size: 11px; padding: 1px 6px; bottom: 5px; }
+    body.size-s .tile .zoom, body.size-s .tile .trimbtn, body.size-s .tile .pick, body.size-s .tile .sendone { font-size: 11px; padding: 1px 6px; }
+    body.size-s .tile .picbr, body.size-s .tile .picbl { bottom: 5px; }
     .findrow input[type=search] { flex: 1 1 100%; }
     .findrow select { flex: 1 1 0; min-width: 0; max-width: none; }   /* day, order and size share one line */
     .notice { padding: 6px 12px; font-size: 12px; }
@@ -229,6 +330,10 @@
     #boxbar { flex-wrap: wrap; padding: 10px 12px; gap: 8px; }
     #boxinfo { flex-basis: 100%; white-space: normal; font-size: 12px; }
     #boxstage { padding: 0 6px 10px; }
+    #trimmer { padding: 10px 12px 12px; }
+    #stripwrap { height: 58px; }
+    .inboxtop { flex-wrap: wrap; }
+    .inboxbtns { width: 100%; justify-content: flex-end; }
   }
   .toastbtn { margin-left: 10px; padding: 3px 12px; border-color: var(--focus); color: var(--focus); font-weight: 600; }
   #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--raised);
@@ -275,31 +380,52 @@
     <div class="row">
       <div class="brand"><svg><use href="#logo"/></svg>photocull</div>
       <button id="folder" class="ghost" title="Choose another folder"></button>
+      <div class="seg" id="pipes" hidden title="Switch between Photo and Video workflows">
+        <button data-pipe="photos" class="on">Photos<i></i></button>
+        <button data-pipe="videos">Videos<i></i></button>
+      </div>
       <div class="seg" id="filters">
         <button data-filter="all" class="on">All<i></i></button>
         <button data-filter="exact">Identical<i></i></button>
         <button data-filter="similar">Similar<i></i></button>
         <button data-filter="unique" title="Shots with no look-alike">Unique<i></i></button>
-        <button data-filter="every" title="Every photo, oldest first, to go through one by one">Every<span class="long"> photo</span><i></i></button>
-        <button data-filter="video" title="Every video: play, download or trash (not checked for duplicates)">Videos<i></i></button>
+        <button data-filter="every" title="Every photo, newest first, to go through one by one">Every<span class="long"> photo</span><i></i></button>
+      </div>
+      <div class="seg" id="vfilters">
+        <button data-vfilter="all" class="on">All<i></i></button>
+        <button data-vfilter="exact">Identical<i></i></button>
+        <button data-vfilter="similar">Similar<i></i></button>
+        <button data-vfilter="trim" title="Videos with detected meaningless segments (floor, dark, blur, shake)">Needs trim<i></i></button>
+        <button data-vfilter="unique" title="Videos with no retake">Unique<i></i></button>
+        <button data-vfilter="every" title="Every video, to review and trim one by one">Every<span class="long"> video</span><i></i></button>
       </div>
       <div id="stats"></div>
+      <span id="bgbadge" hidden></span>
       <button id="optbtn" class="ghost" aria-expanded="false">Options</button>
       <button id="dl" hidden></button>
       <button id="trash" class="danger" disabled>Move to Trash</button>
     </div>
     <div class="row opts">
-      <label class="ctl" title="How alike two shots must look to be grouped">Strict
+      <label class="ctl photo-only" title="How alike two shots must look to be grouped">Strict
         <input type="range" id="threshold" min="2" max="16" step="1"> Loose</label>
-      <label class="ctl">Taken within
+      <label class="ctl photo-only">Taken within
         <select id="window">
           <option value="5">5 seconds</option><option value="30">30 seconds</option>
           <option value="120">2 minutes</option><option value="600">10 minutes</option>
+        </select></label>
+      <label class="ctl video-only" title="How alike two video takes must look to be grouped">Strict
+        <input type="range" id="vthreshold" min="2" max="16" step="1"> Loose</label>
+      <label class="ctl video-only">Taken within
+        <select id="vwindow">
+          <option value="30">30 seconds</option><option value="120">2 minutes</option>
+          <option value="600">10 minutes</option><option value="1800">30 minutes</option>
         </select></label>
       <button id="refresh" class="ghost" title="Check the folder for new files">Refresh</button>
       <button id="phone" class="ghost" title="Review from a phone on the same Wi-Fi">Phone</button>
       <div class="grow"></div>
       <button id="bestall" title="In every group shown, move everything except the best shot to the Trash now">Keep best in all shown groups</button>
+      <button id="autotrim" class="video-only mac-only" hidden title="Automatically cut detected junk segments (floor, dark, blur, shake) in all shown videos">Auto-trim shown</button>
+      <button id="markjunk" class="video-only" hidden title="Mark detected accidental junk clips for the Trash"></button>
       <button id="restore" class="ghost" hidden title="Put back the groups you marked as not duplicates"></button>
       <button id="clear">Unmark all</button>
     </div>
@@ -308,13 +434,15 @@
              title="Matches any part of the file or folder name">
       <select id="day" title="Show one day only"><option value="">All days</option></select>
       <select id="sort" title="Order">
+        <option value="time-desc" selected>Newest first</option>
         <option value="time-asc">Oldest first</option>
-        <option value="time-desc">Newest first</option>
         <option value="name">File name</option>
         <option value="size-desc">Largest first</option>
         <option value="score-asc">Lowest score first</option>
-        <option value="tilt-desc">Most tilted first</option>
-        <option value="exposure-asc">Worst exposure first</option>
+        <option value="tilt-desc" class="photo-only">Most tilted first</option>
+        <option value="exposure-asc" class="photo-only">Worst exposure first</option>
+        <option value="junk-desc" class="video-only">Most junk to cut first</option>
+        <option value="dur-desc" class="video-only">Longest first</option>
       </select>
       <div class="seg" id="sizes" title="Picture size">
         <button data-size="s">S</button><button data-size="m" class="on">M</button><button data-size="l">L</button>
@@ -322,7 +450,7 @@
       <span id="matchinfo"></span>
     </div>
     <div class="notice" id="phonebar" hidden>
-      <span><b>Phone access is on.</b> This folder can be viewed, trashed and downloaded over your Wi-Fi, unencrypted.</span>
+      <span><b id="phonestatus">Phone access is on.</b> This folder can be viewed, trashed and downloaded over your Wi-Fi, unencrypted.</span>
       <button id="phonemanage">Manage</button>
     </div>
     <div class="notice" id="netnote">
@@ -336,7 +464,7 @@
     <div id="empty" hidden><h2></h2><p></p></div>
     <p class="keys" id="keys"><kbd>J</kbd> <kbd>K</kbd> next / previous group · <kbd>1</kbd>–<kbd>9</kbd> toggle a shot ·
       <kbd>B</kbd> keep best, trash the rest · <kbd>A</kbd> keep all (group done) · <kbd>Space</kbd> view full size ·
-      <kbd>←</kbd> <kbd>→</kbd> flip · <kbd>X</kbd> toggle · <kbd>Esc</kbd> close</p>
+      <kbd>←</kbd> <kbd>→</kbd> flip · <kbd>X</kbd> toggle<span id="sendkey" hidden> · <kbd>S</kbd> send to phone</span> · <kbd>Esc</kbd> close</p>
   </main>
 </section>
 
@@ -346,6 +474,7 @@
     <button id="boxprev" title="Previous (←)">‹</button>
     <button id="boxnext" title="Next (→)">›</button>
     <button id="boxstate" title="Click to switch (X)"></button>
+    <button id="boxsend" title="Send this file to the connected phone (S)">Send to phone</button>
     <button id="boxopen" title="Open the full-size original; long-press it to save to Photos">Original</button>
     <button id="boxdl" title="Save the original file to this phone">Download</button>
     <button id="boxtrash" class="danger" hidden title="Move every shot marked TRASH to the Trash now"></button>
@@ -354,6 +483,40 @@
     <button id="boxclose">Close</button>
   </div>
   <div id="boxstage"></div>
+  <div id="trimmer" hidden>
+    <div class="trimbar">
+      <span id="trimtime">0.0s</span>
+      <div id="trimsummary"></div>
+      <div class="seg" id="trimspeed" title="Playback speed">
+        <button data-speed="1" class="on">1×</button>
+        <button data-speed="1.5">1.5×</button>
+        <button data-speed="2">2×</button>
+      </div>
+      <label class="trimchk" title="Automatically jump over red cut segments while playing">
+        <input type="checkbox" id="trimskip" checked> Skip cuts
+      </label>
+      <button id="trimapply" class="mac-only" title="Save trimmed video in place and move original to Trash (with Undo)">Apply Cut</button>
+      <button id="trimapplynext" class="mac-only" title="Save trimmed video and jump straight to the next video">Apply &amp; Next →</button>
+    </div>
+    <div class="trimbar">
+      <button id="trimcutbefore" title="Cut everything before the current playhead ([)">⊣ Cut before</button>
+      <button id="trimcutafter" title="Cut everything after the current playhead (])">Cut after ⊢</button>
+      <button id="trimcutrange" title="Mark start (I) and end (O) of a range to cut while watching">✂ Cut range</button>
+      <button id="trimsplit" title="Split the segment at the current playhead (T)">Split</button>
+      <button id="trimnudgeback" class="ghost" title="Seek back 1 second (Shift+←)">−1s</button>
+      <button id="trimnudgefwd" class="ghost" title="Seek forward 1 second (Shift+→)">+1s</button>
+      <button id="trimundo" class="ghost" disabled title="Undo last timeline edit (Z)">↶ Undo edit</button>
+      <span class="sep"></span>
+      <button id="trimauto" class="ghost" title="Restore auto-detected meaningless segments">Auto</button>
+      <button id="trimends" class="ghost" title="Cut junk at start and end only, keep middle intact">Ends only</button>
+      <button id="trimallkeep" class="ghost" title="Keep the entire clip">Keep all</button>
+    </div>
+    <div id="stripruler" title="Click or drag to scrub"></div>
+    <div id="stripwrap"><div id="cutinmark" hidden></div><div id="playhead"></div></div>
+    <div class="trimhint">Click any segment to toggle <b>KEEP/CUT</b> · drag white handles to fine-tune ·
+      <kbd>[</kbd> cut before · <kbd>]</kbd> cut after · <kbd>I</kbd>/<kbd>O</kbd> mark cut range ·
+      <kbd>T</kbd> split · <kbd>C</kbd> toggle · <kbd>Z</kbd> undo · <kbd>Space</kbd> play/pause</div>
+  </div>
 </div>
 <div id="phonebox">
   <div class="sheet">
@@ -369,24 +532,43 @@
     </div>
   </div>
 </div>
+<div id="inbox" hidden>
+  <div class="inboxtop">
+    <img id="inboxthumb" alt="">
+    <div id="inboxtext"></div>
+    <div class="inboxbtns">
+      <button id="inboxdl">Download</button>
+      <button id="inboxorig" hidden title="Open the full-size original; long-press it to save to Photos">Original</button>
+      <button id="inboxclose" class="ghost" aria-label="Dismiss" title="Dismiss">✕</button>
+    </div>
+  </div>
+  <div id="inboxlist" hidden></div>
+</div>
 <div id="toast"></div>
 
 <script>
 const TOKEN = "__TOKEN__";
 if (location.search) history.replaceState(null, "", location.pathname + location.hash);  // drop the sign-in key from the address bar
 const PAGE = 40;
-let state = {}, groups = [], singles = [], marks = new Map(), filter = "all", shown = [], rendered = 0, focus = 0;
-let box = null;       // {group, i} while viewing full size
-let picks = new Set(), byId = new Map();   // shots chosen for download (phone only)
-let pollTimer = null;
+let state = {}, pipe = "photos", groups = [], singles = [], vgroups = [], vsingles = [];
+let marks = new Map(), filter = "all", vfilter = "all", shown = [], rendered = 0, focus = 0;
+let box = null, trimState = null, trimSpeed = 1, mediaVer = 0;       // full-size viewer & video trimmer state
+let picks = new Set(), sentToPhone = new Set(), byId = new Map();   // download picks (phone) or send-to-phone picks/sent (Mac)
+let pollTimer = null, phoneStatusTimer = null, bgTimer = null, lastBgVer = 0;
+let inboxSeq = null, inboxQueue = [], inboxSeenIds = new Set(), inboxRunning = false, inboxDrainTimer = null;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+              (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls;
                                  if (text != null) e.textContent = text; return e; };
 const fmtSize = n => n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : n >= 1e6 ? (n / 1e6).toFixed(1) + " MB"
                                                              : Math.max(1, Math.round(n / 1e3)) + " KB";
+const fmtDur = s => { s = Math.max(0, s || 0); const m = Math.floor(s / 60), r = Math.round(s % 60);
+  return m ? m + ":" + String(r).padStart(2, "0") : s.toFixed(s < 10 ? 1 : 0) + "s"; };
 const fmtTime = t => new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 const fmtNum = n => n.toLocaleString();
+const bust = url => mediaVer ? url + "?v=" + mediaVer : url;
 const setView = v => { document.body.dataset.view = v; };
 
 async function post(url, body) {
@@ -412,6 +594,7 @@ async function sync(keepMarks) {
   state = await getState();
   document.body.classList.toggle("remote", !!state.remote);
   paintPhone();
+  if (state.remote) startInboxLoop();
   clearTimeout(pollTimer);
   if (state.status === "scanning") {
     setView("scanning");
@@ -427,8 +610,10 @@ async function sync(keepMarks) {
     }
     pollTimer = setTimeout(sync, 400);
   } else if (state.status === "ready") {
+    lastBgVer = state.bg_ver || 0;
     await loadGroups(keepMarks);
     setView("review");
+    paintBg();
   } else {
     showWelcome(state.error);
   }
@@ -453,7 +638,7 @@ async function openFolder(path) {
   try {
     const r = await post("/api/open", { path: path });
     if (r.error) { $("werror").textContent = r.error; return; }
-    marks = new Map(); filter = "all"; history.replaceState(null, "", "#all");
+    marks = new Map(); filter = "all"; vfilter = "all"; pipe = "photos"; history.replaceState(null, "", "#photos/all");
     await sync(false);
   } catch (e) { $("werror").textContent = e.message; }
 }
@@ -468,43 +653,122 @@ $("back").onclick = () => setView("review");
 $("folder").onclick = () => showWelcome();
 $("refresh").onclick = async () => { await post("/api/open", { path: state.root }); sync(true); };
 
-/* ---------- review ---------- */
+/* ---------- review (dual pipeline: Photos | Videos) ---------- */
+function saveHash() {
+  history.replaceState(null, "", "#" + pipe + "/" + (pipe === "videos" ? vfilter : filter));
+}
+function setPipe(next) {
+  if (next === "videos" && !videoSet.shots.length) next = "photos";
+  if (next === "photos" && !every.shots.length && videoSet.shots.length) next = "videos";
+  pipe = next;
+  document.body.classList.toggle("pipe-videos", pipe === "videos");
+  document.querySelectorAll("[data-pipe]").forEach(b => b.classList.toggle("on", b.dataset.pipe === pipe));
+  const s = $("sort");
+  const curOpt = s.selectedOptions[0];
+  if (curOpt && ((pipe === "videos" && curOpt.classList.contains("photo-only")) ||
+                 (pipe === "photos" && curOpt.classList.contains("video-only")))) {
+    s.value = "time-desc";
+  }
+  fillDays();
+  saveHash();
+  applyFilter();
+}
+
 async function loadGroups(keepMarks) {
   const data = await (await fetch("/api/groups")).json();
-  groups = data.groups; singles = data.singles;
+  groups = data.groups || []; singles = data.singles || [];
+  vgroups = data.video_groups || []; vsingles = data.video_singles || [];
   unique.shots = singles;
   every.shots = singles.concat(...groups.map(g => g.shots)).sort((a, b) => a.taken - b.taken || (a.name < b.name ? -1 : 1));
-  fillDays();
-  const restore = $("restore"); restore.hidden = !state.skipped;
-  restore.textContent = "Restore " + fmtNum(state.skipped) + " skipped";
-  const old = marks; marks = new Map(); byId = new Map();
   videoSet.shots = data.videos || [];
-  for (const g of groups.concat([unique, videoSet])) for (const s of g.shots) {
-    marks.set(s.id, keepMarks && old.has(s.id) ? old.get(s.id) : s.suggest); byId.set(s.id, s);
+  vunique.shots = vsingles;
+  vtrim.shots = videoSet.shots.filter(s => s.vmeta && (s.vmeta.needs_trim || s.vmeta.junk_clip));
+
+  const old = marks; marks = new Map(); byId = new Map();
+  for (const s of every.shots.concat(videoSet.shots)) {
+    marks.set(s.id, keepMarks && old.has(s.id) ? old.get(s.id) : s.suggest);
+    byId.set(s.id, s);
   }
-  picks = new Set([...picks].filter(id => byId.has(id)));
+  sentToPhone = new Set((state.phone_sent || []).filter(id => byId.has(id)));
+  picks = new Set([...picks].filter(id => byId.has(id) && (state.remote || !sentToPhone.has(id))));
   const name = state.root.slice(state.root.lastIndexOf("/") + 1) || state.root;
   $("folder").textContent = name; $("folder").title = state.root + " — choose another folder";
   document.title = "photocull — " + name;
-  document.querySelector('[data-filter="video"]').hidden = !videoSet.shots.length;
-  if (!videoSet.shots.length && filter === "video") filter = "all";
+
+  // Pipeline switcher
+  const pipesEl = $("pipes");
+  pipesEl.hidden = !videoSet.shots.length;
+  pipesEl.querySelector('[data-pipe="photos"] i').textContent = every.shots.length;
+  pipesEl.querySelector('[data-pipe="videos"] i').textContent = videoSet.shots.length;
+  if (!every.shots.length && videoSet.shots.length) pipe = "videos";
+  else if (!videoSet.shots.length) pipe = "photos";
+  document.body.classList.toggle("pipe-videos", pipe === "videos");
+  document.querySelectorAll("[data-pipe]").forEach(b => b.classList.toggle("on", b.dataset.pipe === pipe));
+
+  // Sync photo & video grouping controls
   $("threshold").value = state.threshold;
   const win = $("window");
   if (![...win.options].some(o => +o.value === state.window)) win.add(new Option(state.window + " seconds", state.window));
   win.value = state.window;
+  $("vthreshold").value = state.video_threshold ?? 10;
+  const vwin = $("vwindow");
+  const vw = state.video_window ?? 120;
+  if (![...vwin.options].some(o => +o.value === vw)) vwin.add(new Option(vw + " seconds", vw));
+  vwin.value = vw;
+
+  fillDays();
   applyFilter();
+  paintBg();
+}
+
+function paintBg() {
+  const b = $("bgbadge");
+  const active = state.status === "ready" && (state.bg_total || 0) > 0;
+  b.hidden = !active;
+  if (active) {
+    b.textContent = (state.bg_phase || "Analyzing") + " " + fmtNum(state.bg_done || 0) + " / " + fmtNum(state.bg_total);
+    if (!bgTimer) {
+      bgTimer = setInterval(async () => {
+        if (document.hidden || state.status !== "ready") return;
+        try {
+          const s = await getState();
+          state = Object.assign(state, s);
+          paintPhone();
+          const still = (state.bg_total || 0) > 0;
+          $("bgbadge").hidden = !still;
+          if (still) {
+            $("bgbadge").textContent = (state.bg_phase || "Analyzing") + " " + fmtNum(state.bg_done || 0) + " / " + fmtNum(state.bg_total);
+          } else {
+            clearInterval(bgTimer); bgTimer = null;
+          }
+          if ((state.bg_ver || 0) !== lastBgVer) {
+            lastBgVer = state.bg_ver || 0;
+            if (!trimState || !trimState.history.length) await loadGroups(true);
+          }
+        } catch (e) {}
+      }, 2000);
+    }
+  } else if (bgTimer) {
+    clearInterval(bgTimer); bgTimer = null;
+  }
 }
 
 const matches = (g, f) => f === "all" || g.kind === f;
-const unique = { id: "unique", kind: "unique", shots: [] };  // every shot with no look-alike, as one big set
-const every = { id: "every", kind: "every", shots: [] };     // every photo, oldest first
-const videoSet = { id: "videos", kind: "videos", shots: [] }; // videos: listed, never grouped
-const isFlat = g => !!g && (g.kind === "unique" || g.kind === "every" || g.kind === "videos");
-const flatOf = f => f === "unique" ? unique : f === "every" ? every : f === "video" ? videoSet : null;
+const unique = { id: "unique", kind: "unique", shots: [] };    // photos with no look-alike
+const every = { id: "every", kind: "every", shots: [] };       // every photo, oldest first
+const vunique = { id: "vunique", kind: "unique", shots: [] };  // videos with no retake
+const vtrim = { id: "vtrim", kind: "trim", shots: [] };        // videos with detected junk segments
+const videoSet = { id: "videos", kind: "videos", shots: [] };  // every video
+const isFlat = g => !!g && (g.kind === "unique" || g.kind === "every" || g.kind === "videos" || g.kind === "trim");
+const flatOf = (p, f) => p === "videos"
+  ? (f === "trim" ? vtrim : f === "unique" ? vunique : f === "every" ? videoSet : null)
+  : (f === "unique" ? unique : f === "every" ? every : null);
 const FLAT_TEXT = {
   unique: ["Unique shots", " shots with no look-alike, %s. Click any you want to trash."],
   every: ["Every photo", " photos, %s. Click any you want to trash, or go through them one by one."],
-  videos: ["Videos", " videos, %s. Not checked for duplicates. Tap Play to watch, or mark any you want to trash."],
+  vunique: ["Unique videos", " videos with no retake, %s. Click Trim to cut junk segments, or mark any to trash."],
+  trim: ["Needs trim", " videos with detected floor/dark/blur/shake segments, %s. Click ✂ Trim to cut or Auto-trim all."],
+  videos: ["Every video", " videos, %s. Review and trim one by one, or mark any you want to trash."],
 };
 let flatView = null;   // the flat set as currently shown: found, day-filtered and sorted
 
@@ -525,22 +789,25 @@ const SORTS = {
   "score-asc": (a, b) => scoreOf(a) - scoreOf(b),
   "tilt-desc": (a, b) => ((b.score && b.score.tilt) ?? -1) - ((a.score && a.score.tilt) ?? -1),
   "exposure-asc": (a, b) => ((a.score && a.score.exposure) ?? 101) - ((b.score && b.score.exposure) ?? 101),
+  "junk-desc": (a, b) => ((b.vmeta && b.vmeta.cut_seconds) ?? -1) - ((a.vmeta && a.vmeta.cut_seconds) ?? -1),
+  "dur-desc": (a, b) => ((b.vmeta && b.vmeta.duration) ?? -1) - ((a.vmeta && a.vmeta.duration) ?? -1),
 };
 function sortShots(list) {
-  const cmp = SORTS[$("sort").value] || SORTS["time-asc"];
-  return list.slice().sort((a, b) => cmp(a, b) || a.taken - b.taken || a.name.localeCompare(b.name));
+  const cmp = SORTS[$("sort").value] || SORTS["time-desc"];
+  return list.slice().sort((a, b) => cmp(a, b) || b.taken - a.taken || a.name.localeCompare(b.name));
 }
 /* Groups are ordered by the shot that best fits the order (e.g. their most tilted shot). */
 function sortGroups(list) {
   const key = $("sort").value;
-  if (key === "size-desc") return list.slice().sort((a, b) => b.shots.length - a.shots.length || a.taken - b.taken);
-  return list.map(g => [sortShots(g.shots)[0], g]).sort((x, y) => (SORTS[key] || SORTS["time-asc"])(x[0], y[0]) || x[1].taken - y[1].taken).map(x => x[1]);
+  if (key === "size-desc") return list.slice().sort((a, b) => b.shots.length - a.shots.length || b.taken - a.taken);
+  return list.map(g => [sortShots(g.shots)[0], g]).sort((x, y) => (SORTS[key] || SORTS["time-desc"])(x[0], y[0]) || y[1].taken - x[1].taken).map(x => x[1]);
 }
 function fillDays() {
   const sel = $("day"), keep = sel.value, counts = new Map();
-  for (const s of every.shots) { const k = dayKey(s.taken); counts.set(k, (counts.get(k) || 0) + 1); }
+  const src = pipe === "videos" ? videoSet.shots : every.shots;
+  for (const s of src) { const k = dayKey(s.taken); counts.set(k, (counts.get(k) || 0) + 1); }
   sel.length = 1;
-  for (const [k, n] of [...counts].sort()) {
+  for (const [k, n] of [...counts].sort().reverse()) {
     const label = new Date(k + "T12:00:00").toLocaleDateString([], { dateStyle: "medium" }) + "  (" + n + ")";
     sel.add(new Option(label, k));
   }
@@ -573,36 +840,65 @@ window.addEventListener("scroll", () => {
 const UPAGE = 120;
 
 function applyFilter() {
-  const base = flatOf(filter);
+  const isV = pipe === "videos";
+  const curFilter = isV ? vfilter : filter;
+  const activeGroups = isV ? vgroups : groups;
+  const base = flatOf(pipe, curFilter);
   const flat = flatView = base ? { id: base.id, kind: base.kind, shots: sortShots(base.shots.filter(shotMatches)) } : null;
-  shown = flat ? [] : sortGroups(groups.filter(g => matches(g, filter) && g.shots.some(shotMatches)));
+  shown = flat ? [] : sortGroups(activeGroups.filter(g => matches(g, curFilter) && g.shots.some(shotMatches)));
   const narrowed = $("find").value.trim() || $("day").value;
   $("matchinfo").textContent = !narrowed ? "" : flat
-    ? fmtNum(flat.shots.length) + " of " + fmtNum(base.shots.length) + (flat.kind === "videos" ? " videos match" : " photos match")
+    ? fmtNum(flat.shots.length) + " of " + fmtNum(base.shots.length) + (isV ? " videos match" : " photos match")
     : fmtNum(shown.length) + " groups match";
+
   document.querySelectorAll("[data-filter]").forEach(b => {
     b.classList.toggle("on", b.dataset.filter === filter);
-    const f = flatOf(b.dataset.filter);
+    const f = flatOf("photos", b.dataset.filter);
     b.querySelector("i").textContent = f ? f.shots.length : groups.filter(g => matches(g, b.dataset.filter)).length;
-    // (tab counts stay unfiltered, so they still describe the whole folder)
   });
+  document.querySelectorAll("[data-vfilter]").forEach(b => {
+    b.classList.toggle("on", b.dataset.vfilter === vfilter);
+    const f = flatOf("videos", b.dataset.vfilter);
+    b.querySelector("i").textContent = f ? f.shots.length : vgroups.filter(g => matches(g, b.dataset.vfilter)).length;
+  });
+
+  const skipCnt = isV ? (state.video_skipped || 0) : (state.skipped || 0);
+  const restore = $("restore"); restore.hidden = !skipCnt;
+  restore.textContent = "Restore " + fmtNum(skipCnt) + " skipped";
+
+  const visibleShots = flat ? flat.shots : shown.flatMap(g => g.shots);
+  const trimmable = isV ? visibleShots.filter(s => s.vmeta && s.vmeta.needs_trim) : [];
+  const junkShots = isV ? visibleShots.filter(s => s.vmeta && s.vmeta.junk_clip && !marks.get(s.id)) : [];
+  const atBtn = $("autotrim");
+  atBtn.hidden = !isV || !trimmable.length || !!state.remote;
+  atBtn.textContent = "Auto-trim " + trimmable.length + " shown";
+  const mjBtn = $("markjunk");
+  mjBtn.hidden = !isV || !junkShots.length;
+  mjBtn.textContent = "Mark " + junkShots.length + " junk clip" + (junkShots.length > 1 ? "s" : "");
+
   $("list").textContent = ""; rendered = 0; focus = 0;
   $("bestall").hidden = !!flat;
   const empty = $("empty"), nothing = flat ? !flat.shots.length : !shown.length;
   empty.hidden = !nothing; $("keys").hidden = nothing;
   if (flat) {
-    empty.firstElementChild.textContent = narrowed ? "No matches" : flat.kind === "unique" ? "No unique shots" : "No photos";
+    empty.firstElementChild.textContent = narrowed ? "No matches"
+      : flat.kind === "trim" ? "No clips need trimming"
+      : flat.kind === "unique" ? (isV ? "No unique videos" : "No unique shots")
+      : (isV ? "No videos" : "No photos");
     empty.lastElementChild.textContent = narrowed ? "Nothing matches the name or day you chose."
-      : flat.kind === "unique" ? "Every shot in this folder has a look-alike." : "Nothing readable was found in this folder.";
+      : flat.kind === "trim" ? "None of your videos have detected floor, dark, blur, or heavy-shake segments. Open any clip in Every video to trim manually."
+      : flat.kind === "unique" ? (isV ? "Every video has a retake or duplicate." : "Every shot in this folder has a look-alike.")
+      : "Nothing readable was found in this folder.";
     if (flat.shots.length) {
       const card = el("div", "group"); card.dataset.gid = flat.id;
       const head = el("div", "ghead");
-      const [title, text] = FLAT_TEXT[flat.kind];
+      const [title, text] = FLAT_TEXT[flat.id === "vunique" ? "vunique" : flat.kind];
       head.appendChild(el("span", "badge " + flat.kind, title));
       head.appendChild(el("span", "gmeta", flat.shots.length.toLocaleString() +
         text.replace("%s", $("sort").selectedOptions[0].text.toLowerCase())));
-      const one = el("button", "onebyone", "Review one by one");
-      one.title = "Full size, one photo at a time: ← → to move, X to mark for the Trash";
+      const one = el("button", "onebyone", isV ? "Review & trim one by one" : "Review one by one");
+      one.title = isV ? "Play and cut clips one at a time: ← → to move, C toggle segment, X mark trash"
+                      : "Full size, one photo at a time: ← → to move, X to mark for the Trash";
       one.onclick = () => openBox(flat, 0);
       head.appendChild(one);
       card.append(head, el("div", "tiles"));
@@ -612,10 +908,14 @@ function applyFilter() {
   }
   if (!state.files) { empty.firstElementChild.textContent = "No photos or videos here";
                       empty.lastElementChild.textContent = "Nothing readable was found in this folder. Choose another one from the top left."; }
-  else if (!groups.length) { empty.firstElementChild.textContent = "All clean";
-                             empty.lastElementChild.textContent = fmtNum(state.files) + " files checked, with no duplicates or look-alike shots. Try a looser setting to catch more."; }
+  else if (!activeGroups.length) {
+    empty.firstElementChild.textContent = isV ? "No duplicate or retake videos" : "All clean";
+    empty.lastElementChild.textContent = isV
+      ? fmtNum(videoSet.shots.length) + " videos checked, with no duplicates or similar takes. Check Needs trim or Every video to cut junk segments."
+      : fmtNum(state.files) + " files checked, with no duplicates or look-alike shots. Try a looser setting to catch more.";
+  }
   else if (narrowed) { empty.firstElementChild.textContent = "No matches";
-                       empty.lastElementChild.textContent = "No group has a photo matching the name or day you chose. Try the Every photo tab."; }
+                       empty.lastElementChild.textContent = "No group matches the name or day you chose."; }
   else { empty.firstElementChild.textContent = "Nothing in this view";
          empty.lastElementChild.textContent = "No groups of this kind."; }
   renderMore(); updateStats();
@@ -660,34 +960,78 @@ function renderGroup(g, idx) {
 
 function renderTile(g, s, i) {
   const t = el("div", "tile"); t.dataset.sid = s.id;
+  if (!isFlat(g)) t.classList.add("hasnum");
+  if (s.vmeta && s.vmeta.needs_trim) t.classList.add("needstrim");
   const pic = el("div", "pic");
   // Large pictures use the sharper preview (made on first view, so only for tiles on screen).
   const src = document.body.classList.contains("size-l") && !s.video ? "/preview/" : "/thumb/";
-  if (s.thumb) { const img = el("img"); img.loading = "lazy"; img.src = src + s.id; img.alt = s.name; pic.appendChild(img); }
+  if (s.thumb) { const img = el("img"); img.loading = "lazy"; img.src = bust(src + s.id); img.alt = s.name; pic.appendChild(img); }
   else pic.appendChild(el("span", "nothumb", "No preview"));
   t.appendChild(pic);
   t.appendChild(el("span", "state"));
   if (!isFlat(g)) t.appendChild(el("span", "num", String(i + 1)));
+  if (s.video && s.vmeta && s.vmeta.duration) {
+    t.appendChild(el("span", "dur", fmtDur(s.vmeta.duration)));
+  }
+  const bl = el("div", "picbl");
+  const sendone = el("button", "sendone");
+  sendone.title = "Send directly to your phone now";
+  sendone.onclick = e => { e.stopPropagation(); sendToPhone([s.id]); };
+  bl.appendChild(sendone);
   const pick = el("button", "pick");
-  pick.onclick = e => { e.stopPropagation(); picks.has(s.id) ? picks.delete(s.id) : picks.add(s.id); paintTile(t, s); updateStats(); };
-  pic.appendChild(pick);
+  pick.onclick = e => {
+    e.stopPropagation();
+    if (!state.remote && sentToPhone.has(s.id)) return toast("Already sent to your phone.");
+    picks.has(s.id) ? picks.delete(s.id) : picks.add(s.id);
+    paintTile(t, s); updateStats();
+  };
+  bl.appendChild(pick);
+  pic.appendChild(bl);
+  const br = el("div", "picbr");
+  if (s.video && !state.remote) {
+    const tb = el("button", "trimbtn", "✂ Trim");
+    tb.title = "Open video timeline cutter to remove meaningless segments";
+    tb.onclick = e => { e.stopPropagation(); openBox(g, i); };
+    br.appendChild(tb);
+  }
   const zoom = el("button", "zoom", s.video ? "Play" : "View");
   zoom.onclick = e => { e.stopPropagation(); openBox(g, i); };
-  pic.appendChild(zoom);
+  br.appendChild(zoom);
+  pic.appendChild(br);
+  if (s.video && s.vmeta && s.vmeta.segments && s.vmeta.segments.length && s.vmeta.duration > 0) {
+    const bar = el("div", "minibar");
+    bar.title = s.vmeta.needs_trim
+      ? "Green = keep, Red = detected junk (" + (s.vmeta.reasons || []).join(", ") + ")"
+      : "Timeline quality overview";
+    for (const seg of s.vmeta.segments) {
+      const sp = el("span", seg.cut ? "c" : "k");
+      sp.style.flex = String(Math.max(0.01, seg.end - seg.start));
+      bar.appendChild(sp);
+    }
+    pic.appendChild(bar);
+  }
   const cap = el("div", "cap");
   const name = el("div", "name", s.name); name.title = s.folder + "/" + s.name;
   cap.appendChild(name);
-  cap.appendChild(el("div", "sub", (s.w ? s.w + " × " + s.h + " · " : "") + fmtSize(s.size)));
+  cap.appendChild(el("div", "sub", (s.w ? s.w + " × " + s.h + " · " : "") +
+                                   (s.vmeta && s.vmeta.duration ? fmtDur(s.vmeta.duration) + " · " : "") + fmtSize(s.size)));
   if (isFlat(g)) cap.appendChild(el("div", "sub", fmtTime(s.taken)));
   const folder = el("div", "sub", s.folder === "." ? "top folder" : s.folder); folder.title = s.folder;
   cap.appendChild(folder);
-  const score = renderScore(s.score);
+  const score = renderScore(s.score, s.video);
   if (score) cap.appendChild(score);
   const tags = el("div", "tags");
-  if (i === 0 && !isFlat(g)) tags.appendChild(el("span", "tag best", "Best"));
+  if (i === 0 && !isFlat(g)) tags.appendChild(el("span", "tag best", s.video ? "Best take" : "Best"));
   if (s.skipped) tags.appendChild(el("span", "tag kept", "Not a duplicate"));
+  if (s.vmeta && s.vmeta.junk_clip) {
+    const rs = (s.vmeta.reasons || []).join(", ");
+    tags.appendChild(el("span", "tag junk", "Junk clip" + (rs ? " · " + rs : "")));
+  } else if (s.vmeta && s.vmeta.needs_trim) {
+    const rs = (s.vmeta.reasons || []).join(", ");
+    tags.appendChild(el("span", "tag cut", "✂ Cut " + fmtDur(s.vmeta.cut_seconds) + (rs ? " · " + rs : "")));
+  }
   if (s.raw) tags.appendChild(el("span", "tag", s.files > 1 ? "RAW + JPG" : "RAW"));
-  if (s.video) tags.appendChild(el("span", "tag", "Video"));
+  if (s.video && !s.vmeta) tags.appendChild(el("span", "tag", "Video"));
   if (s.identical) tags.appendChild(el("span", "tag", "Identical copy"));
   cap.appendChild(tags);
   t.appendChild(cap);
@@ -695,9 +1039,20 @@ function renderTile(g, s, i) {
   return t;
 }
 
-/* Quality line: overall score, then focus (vs the sharpest in the group), tilt and exposure. */
-function scoreParts(sc) {
+/* Quality line: photo (focus, tilt, exposure) OR video (usable %, stability, focus, exposure). */
+function scoreParts(sc, isVideo) {
   const parts = [];
+  if (isVideo || sc.usable != null) {
+    parts.push({ text: "Usable " + sc.usable + "%", cls: sc.usable < 50 ? "bad" : sc.usable < 80 ? "warn" : "",
+      title: "Share of clip that is usable (not floor, dark, blank, blur, or heavy shake)" });
+    parts.push({ text: "Stable " + sc.stability, cls: sc.stability < 60 ? "warn" : "",
+      title: "Camera stability across kept frames (100 = steady)" });
+    if (sc.focus != null) parts.push({ text: "Focus " + sc.focus, cls: sc.focus < 60 ? "warn" : "",
+      title: "Sharpness of kept frames" });
+    parts.push({ text: "Exp " + sc.exposure, cls: sc.exposure < 70 ? "warn" : "",
+      title: "Exposure quality of kept frames" });
+    return parts;
+  }
   if (sc.focus != null) parts.push({ text: "Focus " + sc.focus, cls: sc.focus < 60 ? "warn" : "",
     title: "Sharpness of the subject compared with the sharpest shot in this group (100 = sharpest)" });
   parts.push(sc.tilt == null
@@ -709,23 +1064,34 @@ function scoreParts(sc) {
     : { text: "Exposure " + sc.exposure, cls: sc.exposure < 70 ? "warn" : "", title: "100 = no blown highlights or crushed shadows" });
   return parts;
 }
-function renderScore(sc) {
+function renderScore(sc, isVideo) {
   if (!sc) return null;
   const row = el("div", "score");
   if (sc.overall != null) {
     const total = el("span", "total " + (sc.overall >= 80 ? "good" : sc.overall >= 60 ? "fair" : "poor"), String(sc.overall));
-    total.title = "Overall score out of 100: focus 40%, level 35%, exposure 25%"; row.appendChild(total);
+    total.title = isVideo
+      ? "Video score out of 100: usable 35%, stability 25%, focus 20%, exposure 20%"
+      : "Overall score out of 100: focus 40%, level 35%, exposure 25%";
+    row.appendChild(total);
   }
-  for (const p of scoreParts(sc)) { const e = el("span", "part " + p.cls, p.text); e.title = p.title; row.appendChild(e); }
+  for (const p of scoreParts(sc, isVideo)) { const e = el("span", "part " + p.cls, p.text); e.title = p.title; row.appendChild(e); }
   return row;
 }
 
 const cardOf = g => document.querySelector('.group[data-gid="' + g.id + '"]');
 
 function paintTile(t, s) {
-  const m = marks.get(s.id), picked = picks.has(s.id);
+  const m = marks.get(s.id), sent = !state.remote && sentToPhone.has(s.id);
+  const picked = !sent && picks.has(s.id);
   t.classList.toggle("marked", m); t.querySelector(".state").textContent = m ? "TRASH" : "KEEP";
-  t.classList.toggle("picked", picked); t.querySelector(".pick").textContent = picked ? "✓ Download" : "↓ Select";
+  t.classList.toggle("picked", picked);
+  t.classList.toggle("sent", sent);
+  const so = t.querySelector(".sendone");
+  so.textContent = sent ? "✓ Sent" : "↗ Phone";
+  so.title = sent ? "Already sent to your phone" : "Send directly to your phone now";
+  const pk = t.querySelector(".pick");
+  pk.textContent = state.remote ? (picked ? "✓ Download" : "↓ Select") : (picked ? "✓" : "+");
+  pk.title = state.remote ? "Select to download" : (picked ? "Selected — click Send to phone at the top" : "Select to send multiple together");
   return m;
 }
 
@@ -749,27 +1115,43 @@ function keepBest(g) {
 }
 async function skipGroup(g) {
   g.shots.forEach(s => marks.set(s.id, false));
+  const url = pipe === "videos" ? "/api/video/skip" : "/api/skip";
   try {
-    state = Object.assign(state, await post("/api/skip", { ids: g.shots.map(s => s.id), skip: true }));
+    state = Object.assign(state, await post(url, { ids: g.shots.map(s => s.id), skip: true }));
     await loadGroups(true);
     toast("Kept all " + g.shots.length + ". Group marked done and moved to Unique.");
   } catch (e) { toast(e.message); }
 }
 $("restore").onclick = async () => {
-  try { state = Object.assign(state, await post("/api/skip", { skip: false })); await loadGroups(true); toast("Skipped groups are back."); }
+  const url = pipe === "videos" ? "/api/video/skip" : "/api/skip";
+  try { state = Object.assign(state, await post(url, { skip: false })); await loadGroups(true); toast("Skipped groups are back."); }
   catch (e) { toast(e.message); }
 };
-function marked() { const out = []; for (const g of groups.concat([unique, videoSet])) for (const s of g.shots) if (marks.get(s.id)) out.push(s); return out; }
+function marked() { const out = []; for (const s of every.shots.concat(videoSet.shots)) if (marks.get(s.id)) out.push(s); return out; }
 
 function updateStats() {
   const m = marked(), bytes = m.reduce((a, s) => a + s.size, 0);
   const st = $("stats"); st.textContent = "";
-  st.append(el("b", null, fmtNum(state.files)), " files · ", el("b", null, fmtNum(groups.length)), " groups · ",
-            el("b", null, fmtNum(m.length)), " marked" + (m.length ? ", frees " + fmtSize(bytes) : ""));
+  if (pipe === "videos") {
+    st.append(el("b", null, fmtNum(videoSet.shots.length)), " videos · ",
+              el("b", null, fmtNum(vgroups.length)), " groups · ",
+              el("b", null, fmtNum(vtrim.shots.length)), " to trim · ",
+              el("b", null, fmtNum(m.length)), " marked" + (m.length ? ", frees " + fmtSize(bytes) : ""));
+  } else {
+    st.append(el("b", null, fmtNum(every.shots.length)), " photos · ",
+              el("b", null, fmtNum(groups.length)), " groups · ",
+              el("b", null, fmtNum(m.length)), " marked" + (m.length ? ", frees " + fmtSize(bytes) : ""));
+  }
   const btn = $("trash"); btn.disabled = !m.length;
   btn.textContent = m.length ? "Move " + fmtNum(m.length) + " to Trash" : "Move to Trash";
-  const dl = $("dl"); dl.hidden = !picks.size;
-  dl.textContent = "Download " + picks.size + " (" + fmtSize(pickedBytes()) + ")";
+  const dl = $("dl");
+  if (state.remote) {
+    dl.hidden = !picks.size;
+    dl.textContent = "Download " + picks.size + " (" + fmtSize(pickedBytes()) + ")";
+  } else {
+    dl.hidden = !state.phone || !picks.size;
+    dl.textContent = "Send " + picks.size + " to phone (" + fmtSize(pickedBytes()) + ")";
+  }
 }
 
 function setFocus(i, scroll) {
@@ -781,36 +1163,413 @@ function setFocus(i, scroll) {
   if (card) { card.classList.add("focus"); if (scroll) card.scrollIntoView({ block: "center", behavior: "smooth" }); }
 }
 
-/* ---------- full-size compare ---------- */
+/* ---------- full-size compare & video timeline cutter ---------- */
 function openBox(g, i) { box = { group: g, i: i }; $("box").classList.add("open"); showBox(); }
-function closeBox() { box = null; $("box").classList.remove("open"); $("boxstage").textContent = ""; }
+function closeBox() { box = null; trimState = null; $("trimmer").hidden = true; $("box").classList.remove("open"); $("boxstage").textContent = ""; }
 function showBox() {
   const s = box.group.shots[box.i], stage = $("boxstage"); stage.textContent = "";
+  trimState = null; $("trimmer").hidden = true;
   if (s.video) {
-    // Streamed from the Mac as it plays; the phone keeps no copy. playsInline keeps an
-    // iPhone from jumping to full screen, so the KEEP/TRASH controls stay in reach.
     const v = el("video"); v.controls = true; v.playsInline = true; v.preload = "metadata";
-    v.poster = "/thumb/" + s.id; v.src = "/media/" + s.id;
+    v.poster = bust("/thumb/" + s.id); v.src = bust("/media/" + s.id);
     v.onerror = () => toast(document.body.classList.contains("remote")
       ? "This browser can't play this video. Use Download, or watch it on the Mac."
       : "This browser can't play this video. Use Open in QuickTime.");
     stage.appendChild(v);
+    initTrimmer(s, v);
   }
-  else { const img = el("img"); img.src = "/preview/" + s.id; img.alt = s.name; stage.appendChild(img); }
+  else { const img = el("img"); img.src = bust("/preview/" + s.id); img.alt = s.name; stage.appendChild(img); }
   paintBox();
 }
+
+function cloneSegments(segs, dur) {
+  if (segs && segs.length) return segs.map(x => ({ start: +x.start, end: +x.end, cut: !!x.cut, reason: x.reason || "" }));
+  return dur > 0 ? [{ start: 0, end: dur, cut: false, reason: "" }] : [];
+}
+
+function pushTrimHistory() {
+  if (!trimState) return;
+  trimState.history.push(trimState.segments.map(s => ({ ...s })));
+  if (trimState.history.length > 30) trimState.history.shift();
+}
+
+function undoTrimEdit() {
+  if (!trimState || !trimState.history.length) return;
+  trimState.segments = trimState.history.pop();
+  trimState.cutIn = null;
+  renderTrimmer();
+}
+
+function applyCutRange(a, b, cut, reason) {
+  if (!trimState || !trimState.duration) return;
+  const lo = Math.max(0, Math.min(a, b)), hi = Math.min(trimState.duration, Math.max(a, b));
+  if (hi - lo < 0.08) return;
+  pushTrimHistory();
+  const next = [];
+  for (const seg of trimState.segments) {
+    if (seg.end <= lo + 0.02 || seg.start >= hi - 0.02) {
+      next.push({ ...seg });
+      continue;
+    }
+    if (seg.start < lo - 0.02) next.push({ start: seg.start, end: +lo.toFixed(2), cut: seg.cut, reason: seg.reason });
+    const midS = +Math.max(seg.start, lo).toFixed(2), midE = +Math.min(seg.end, hi).toFixed(2);
+    if (midE - midS >= 0.04) next.push({ start: midS, end: midE, cut: cut, reason: cut ? (reason || "manual") : "" });
+    if (seg.end > hi + 0.02) next.push({ start: +hi.toFixed(2), end: seg.end, cut: seg.cut, reason: seg.reason });
+  }
+  // Merge adjacent segments with identical cut & reason so repeated trims stay tidy
+  const merged = [];
+  for (const s of next) {
+    if (s.end - s.start < 0.04) continue;
+    const prev = merged[merged.length - 1];
+    if (prev && prev.cut === s.cut && prev.reason === s.reason && Math.abs(prev.end - s.start) < 0.03) {
+      prev.end = s.end;
+    } else {
+      merged.push(s);
+    }
+  }
+  if (merged.length) trimState.segments = merged;
+  trimState.cutIn = null;
+  renderTrimmer();
+}
+
+function initTrimmer(s, videoEl) {
+  const vm = s.vmeta || null;
+  const dur = (vm && vm.duration) || 0;
+  trimState = { shot: s, video: videoEl, duration: dur,
+                segments: cloneSegments(vm && vm.segments, dur),
+                history: [], cutIn: null, dragging: false, busy: false };
+  $("trimmer").hidden = false;
+  videoEl.playbackRate = trimSpeed;
+  const wrap = $("stripwrap");
+  wrap.style.backgroundImage = (vm && vm.strip_n) ? 'url("' + bust("/strip/" + s.id) + '")' : "none";
+  videoEl.addEventListener("loadedmetadata", () => {
+    if (!trimState || trimState.shot.id !== s.id) return;
+    videoEl.playbackRate = trimSpeed;
+    if (!trimState.duration && isFinite(videoEl.duration) && videoEl.duration > 0) {
+      trimState.duration = videoEl.duration;
+      if (!trimState.segments.length) trimState.segments = [{ start: 0, end: trimState.duration, cut: false, reason: "" }];
+      renderTrimmer();
+    }
+  });
+  videoEl.addEventListener("timeupdate", () => {
+    if (!trimState || trimState.shot.id !== s.id || !trimState.duration) return;
+    const t = videoEl.currentTime;
+    $("trimtime").textContent = fmtDur(t);
+    $("playhead").style.left = Math.min(100, Math.max(0, (t / trimState.duration) * 100)).toFixed(2) + "%";
+    if ($("trimskip").checked && !videoEl.paused && !trimState.dragging) {
+      const cur = trimState.segments.find(seg => t >= seg.start && t < seg.end - 0.04);
+      if (cur && cur.cut) {
+        const nextKeep = trimState.segments.find(seg => !seg.cut && seg.start >= cur.end - 0.02);
+        if (nextKeep) videoEl.currentTime = nextKeep.start + 0.01;
+        else videoEl.pause();
+      }
+    }
+  });
+  renderTrimmer();
+  // On-demand priority analysis if user clicked this video before background analysis reached it
+  if (!vm && !state.remote) {
+    post("/api/video/analyze", { id: s.id }).then(async r => {
+      if (!r || !r.ok) return;
+      state = await getState();
+      await loadGroups(true);
+      const updated = byId.get(s.id);
+      if (trimState && trimState.shot.id === s.id && updated && updated.vmeta && !trimState.history.length) {
+        trimState.shot = updated;
+        trimState.duration = updated.vmeta.duration || trimState.duration;
+        trimState.segments = cloneSegments(updated.vmeta.segments, trimState.duration);
+        wrap.style.backgroundImage = updated.vmeta.strip_n ? 'url("' + bust("/strip/" + s.id) + '")' : "none";
+        renderTrimmer();
+      }
+    }).catch(() => {});
+  }
+}
+
+function keepRangesFrom(segs) {
+  const out = [];
+  for (const s of segs) {
+    if (s.cut || s.end - s.start < 0.05) continue;
+    if (out.length && Math.abs(out[out.length - 1][1] - s.start) < 0.02) out[out.length - 1][1] = s.end;
+    else out.push([+s.start.toFixed(3), +s.end.toFixed(3)]);
+  }
+  return out;
+}
+
+function renderTrimmer() {
+  if (!trimState) return;
+  const { duration, segments, video } = trimState;
+  const wrap = $("stripwrap"), ph = $("playhead"), cm = $("cutinmark");
+  wrap.textContent = "";
+  const ruler = $("stripruler"); ruler.textContent = "";
+  if (duration > 0) {
+    for (let k = 0; k <= 4; k++) ruler.appendChild(el("span", null, fmtDur(duration * k / 4)));
+  }
+  let kept = 0, cut = 0, cutCnt = 0;
+  segments.forEach((seg, idx) => {
+    const len = Math.max(0, seg.end - seg.start);
+    if (seg.cut) { cut += len; cutCnt++; } else kept += len;
+    const blk = el("div", "segblk " + (seg.cut ? "cut" : "keep"));
+    blk.style.flex = String(Math.max(0.02, len));
+    const lbl = seg.cut ? ("CUT" + (seg.reason ? " · " + seg.reason : "")) : "KEEP";
+    blk.title = lbl + " (" + fmtDur(seg.start) + " – " + fmtDur(seg.end) + ") · click to toggle, double-click to seek";
+    blk.append(el("span", "segtag", lbl), el("span", "segdur", fmtDur(len)));
+    blk.onclick = e => {
+      e.stopPropagation();
+      pushTrimHistory();
+      seg.cut = !seg.cut;
+      if (seg.cut && !seg.reason) seg.reason = "manual";
+      renderTrimmer();
+    };
+    blk.ondblclick = e => { e.stopPropagation(); if (video) video.currentTime = seg.start; };
+    wrap.appendChild(blk);
+    // Draggable boundary handle between segment idx and idx + 1
+    if (idx < segments.length - 1 && duration > 0) {
+      const h = el("div", "seghandle");
+      h.style.left = ((seg.end / duration) * 100).toFixed(3) + "%";
+      h.title = "Drag to adjust cut point (" + fmtDur(seg.end) + ")";
+      h.onpointerdown = e => {
+        e.stopPropagation(); e.preventDefault();
+        pushTrimHistory();
+        trimState.dragging = true;
+        h.classList.add("drag");
+        h.setPointerCapture(e.pointerId);
+        const rect = wrap.getBoundingClientRect();
+        const leftSeg = segments[idx], rightSeg = segments[idx + 1];
+        const minT = leftSeg.start + 0.12, maxT = rightSeg.end - 0.12;
+        const onMove = ev => {
+          const frac = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
+          const nt = +Math.min(maxT, Math.max(minT, frac * duration)).toFixed(2);
+          leftSeg.end = nt; rightSeg.start = nt;
+          h.style.left = ((nt / duration) * 100).toFixed(3) + "%";
+          const blks = wrap.querySelectorAll(".segblk");
+          if (blks[idx]) {
+            blks[idx].style.flex = String(Math.max(0.02, leftSeg.end - leftSeg.start));
+            blks[idx].querySelector(".segdur").textContent = fmtDur(leftSeg.end - leftSeg.start);
+          }
+          if (blks[idx + 1]) {
+            blks[idx + 1].style.flex = String(Math.max(0.02, rightSeg.end - rightSeg.start));
+            blks[idx + 1].querySelector(".segdur").textContent = fmtDur(rightSeg.end - rightSeg.start);
+          }
+          if (video) { video.pause(); video.currentTime = nt; }
+          $("trimtime").textContent = fmtDur(nt);
+          ph.style.left = ((nt / duration) * 100).toFixed(2) + "%";
+        };
+        const onUp = () => {
+          trimState.dragging = false;
+          h.classList.remove("drag");
+          h.removeEventListener("pointermove", onMove);
+          h.removeEventListener("pointerup", onUp);
+          h.removeEventListener("pointercancel", onUp);
+          renderTrimmer();
+        };
+        h.addEventListener("pointermove", onMove);
+        h.addEventListener("pointerup", onUp);
+        h.addEventListener("pointercancel", onUp);
+      };
+      wrap.appendChild(h);
+    }
+  });
+  if (trimState.cutIn != null && duration > 0) {
+    cm.hidden = false;
+    cm.style.left = Math.min(100, Math.max(0, (trimState.cutIn / duration) * 100)).toFixed(2) + "%";
+  } else {
+    cm.hidden = true;
+  }
+  wrap.append(cm, ph);
+  const sum = $("trimsummary"); sum.textContent = "";
+  if (!duration) { sum.textContent = "Loading video timeline…"; }
+  else if (cutCnt) {
+    sum.append("Keeping ", el("b", null, fmtDur(kept)), " of ", fmtDur(duration),
+               " · cutting ", el("b", null, fmtDur(cut)), " (" + cutCnt + (cutCnt === 1 ? " segment)" : " segments)"));
+  } else {
+    sum.append("Keeping full clip (", el("b", null, fmtDur(duration)), ") · use controls below or click segments to cut");
+  }
+  const cr = $("trimcutrange");
+  if (trimState.cutIn != null) {
+    cr.classList.add("armed");
+    cr.textContent = "✂ Cut out (from " + fmtDur(trimState.cutIn) + ")";
+  } else {
+    cr.classList.remove("armed");
+    cr.textContent = "✂ Cut range";
+  }
+  $("trimundo").disabled = !trimState.history.length;
+  const cantApply = trimState.busy || !cutCnt || kept < 0.05;
+  $("trimapply").disabled = cantApply;
+  $("trimapply").textContent = trimState.busy ? "Trimming…" : "Apply Cut";
+  const nextBtn = $("trimapplynext");
+  nextBtn.hidden = !box || box.group.shots.length < 2;
+  nextBtn.disabled = cantApply;
+  nextBtn.textContent = trimState.busy ? "Trimming…" : "Apply & Next →";
+}
+
+function splitAtPlayhead() {
+  if (!trimState || !trimState.video || !trimState.duration) return;
+  const t = +trimState.video.currentTime.toFixed(2);
+  const idx = trimState.segments.findIndex(seg => t > seg.start + 0.12 && t < seg.end - 0.12);
+  if (idx < 0) return toast("Move the playhead inside a segment to split it.");
+  pushTrimHistory();
+  const seg = trimState.segments[idx];
+  trimState.segments.splice(idx, 1,
+    { start: seg.start, end: t, cut: seg.cut, reason: seg.reason },
+    { start: t, end: seg.end, cut: seg.cut, reason: seg.reason });
+  renderTrimmer();
+}
+
+function toggleAtPlayhead() {
+  if (!trimState || !trimState.video) return;
+  const t = trimState.video.currentTime;
+  const seg = trimState.segments.find(s => t >= s.start && t <= s.end);
+  if (!seg) return;
+  pushTrimHistory();
+  seg.cut = !seg.cut;
+  if (seg.cut && !seg.reason) seg.reason = "manual";
+  renderTrimmer();
+}
+
+function cutBeforePlayhead() {
+  if (!trimState || !trimState.video || !trimState.duration) return;
+  const t = +trimState.video.currentTime.toFixed(2);
+  if (t < 0.1) return toast("Playhead is already at the start.");
+  applyCutRange(0, t, true, "manual");
+}
+
+function cutAfterPlayhead() {
+  if (!trimState || !trimState.video || !trimState.duration) return;
+  const t = +trimState.video.currentTime.toFixed(2);
+  if (trimState.duration - t < 0.1) return toast("Playhead is already at the end.");
+  applyCutRange(t, trimState.duration, true, "manual");
+}
+
+function markCutIn() {
+  if (!trimState || !trimState.video || !trimState.duration) return;
+  trimState.cutIn = +trimState.video.currentTime.toFixed(2);
+  renderTrimmer();
+  toast("Cut start set at " + fmtDur(trimState.cutIn) + ". Move playhead and press O (or click Cut out).");
+}
+
+function markCutOut() {
+  if (!trimState || !trimState.video || !trimState.duration) return;
+  if (trimState.cutIn == null) return markCutIn();
+  const t = +trimState.video.currentTime.toFixed(2);
+  if (Math.abs(t - trimState.cutIn) < 0.1) return toast("Move the playhead to mark a cut range.");
+  applyCutRange(trimState.cutIn, t, true, "manual");
+}
+
+function seekRuler(e) {
+  if (!trimState || !trimState.video || !trimState.duration) return;
+  const rect = $("stripruler").getBoundingClientRect();
+  const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+  trimState.video.currentTime = frac * trimState.duration;
+}
+$("stripruler").onpointerdown = e => {
+  if (!trimState || !trimState.video) return;
+  e.preventDefault();
+  trimState.dragging = true;
+  $("stripruler").setPointerCapture(e.pointerId);
+  seekRuler(e);
+  const onMove = ev => seekRuler(ev);
+  const onUp = () => {
+    if (trimState) trimState.dragging = false;
+    $("stripruler").removeEventListener("pointermove", onMove);
+    $("stripruler").removeEventListener("pointerup", onUp);
+    $("stripruler").removeEventListener("pointercancel", onUp);
+  };
+  $("stripruler").addEventListener("pointermove", onMove);
+  $("stripruler").addEventListener("pointerup", onUp);
+  $("stripruler").addEventListener("pointercancel", onUp);
+};
+document.querySelectorAll("#trimspeed button").forEach(b => b.onclick = () => {
+  trimSpeed = +b.dataset.speed;
+  document.querySelectorAll("#trimspeed button").forEach(x => x.classList.toggle("on", x === b));
+  if (trimState && trimState.video) trimState.video.playbackRate = trimSpeed;
+});
+$("trimcutbefore").onclick = cutBeforePlayhead;
+$("trimcutafter").onclick = cutAfterPlayhead;
+$("trimcutrange").onclick = () => trimState && trimState.cutIn != null ? markCutOut() : markCutIn();
+$("trimsplit").onclick = splitAtPlayhead;
+$("trimnudgeback").onclick = () => { if (trimState && trimState.video) trimState.video.currentTime = Math.max(0, trimState.video.currentTime - 1); };
+$("trimnudgefwd").onclick = () => { if (trimState && trimState.video) trimState.video.currentTime = Math.min(trimState.duration, trimState.video.currentTime + 1); };
+$("trimundo").onclick = undoTrimEdit;
+$("trimauto").onclick = () => {
+  if (!trimState) return;
+  pushTrimHistory();
+  trimState.segments = cloneSegments(trimState.shot.vmeta && trimState.shot.vmeta.segments, trimState.duration);
+  trimState.cutIn = null;
+  renderTrimmer();
+};
+$("trimends").onclick = () => {
+  if (!trimState) return;
+  pushTrimHistory();
+  const segs = cloneSegments(trimState.shot.vmeta && trimState.shot.vmeta.segments, trimState.duration);
+  let i = 0, j = segs.length - 1;
+  while (i < segs.length && segs[i].cut) i++;
+  while (j >= 0 && segs[j].cut) j--;
+  for (let k = i; k <= j; k++) { segs[k].cut = false; }
+  trimState.segments = segs;
+  trimState.cutIn = null;
+  renderTrimmer();
+};
+$("trimallkeep").onclick = () => {
+  if (!trimState) return;
+  pushTrimHistory();
+  for (const seg of trimState.segments) seg.cut = false;
+  trimState.cutIn = null;
+  renderTrimmer();
+};
+
+async function applyTrim(goNext) {
+  if (!trimState || trimState.busy) return;
+  const keep = keepRangesFrom(trimState.segments);
+  if (!keep.length) return toast("Nothing left to keep — trash the whole clip instead.");
+  const sid = trimState.shot.id;
+  const prevShots = box ? box.group.shots.map(x => x.id) : [];
+  const prevIdx = box ? box.i : 0;
+  const nextId = goNext && prevShots.length > 1 ? prevShots[(prevIdx + 1) % prevShots.length] : null;
+  trimState.busy = true; renderTrimmer();
+  try {
+    const r = await post("/api/video/trim", { id: sid, keep: keep });
+    if (r.error) { trimState.busy = false; renderTrimmer(); return toast(r.error); }
+    mediaVer++;
+    state = await getState();
+    await loadGroups(true);
+    const saved = Math.max(0, (r.old_size || 0) - (r.new_size || 0));
+    const msg = "Trimmed to " + fmtDur(r.duration) + (saved ? " (saved " + fmtSize(saved) + ")" : "") +
+                ". Original moved to Trash.";
+    if (r.undo) toast(msg, "Undo", undoTrash); else toast(msg);
+    if (box) {
+      const targetId = nextId && byId.has(nextId) ? nextId : sid;
+      const list = isFlat(box.group) && flatView && flatView.shots.length
+        ? flatView
+        : (vgroups.find(g => g.shots.some(x => x.id === targetId)) || videoSet);
+      let ni = list.shots.findIndex(x => x.id === targetId);
+      if (ni < 0 && list.shots.length) ni = Math.min(prevIdx, list.shots.length - 1);
+      if (ni >= 0) { box = { group: list, i: ni }; showBox(); return; }
+      closeBox();
+    }
+  } catch (e) {
+    if (trimState) { trimState.busy = false; renderTrimmer(); }
+    toast(e.message);
+  }
+}
+$("trimapply").onclick = () => applyTrim(false);
+$("trimapplynext").onclick = () => applyTrim(true);
+
 function paintBox() {
   if (!box) return;
   const s = box.group.shots[box.i], m = marks.get(s.id), info = $("boxinfo");
   info.textContent = "";
   info.append(el("b", null, (box.i + 1) + " of " + box.group.shots.length + "   " + s.name),
-              "   " + (s.w ? s.w + " × " + s.h + " · " : "") + fmtSize(s.size) + " · " + fmtTime(s.taken) +
-              (s.score ? "   ·   " + (s.score.overall != null ? "Score " + s.score.overall + " · " : "") + scoreParts(s.score).map(p => p.text).join(" · ") : ""));
+              "   " + (s.w ? s.w + " × " + s.h + " · " : "") +
+              (s.vmeta && s.vmeta.duration ? fmtDur(s.vmeta.duration) + " · " : "") +
+              fmtSize(s.size) + " · " + fmtTime(s.taken) +
+              (s.score ? "   ·   " + (s.score.overall != null ? "Score " + s.score.overall + " · " : "") +
+                         scoreParts(s.score, s.video).map(p => p.text).join(" · ") : ""));
   $("boxplay").hidden = !s.video;
   const n = marked().length, bt = $("boxtrash");
   bt.hidden = !n; bt.textContent = "Move " + fmtNum(n) + " to Trash";
   const st = $("boxstate"); st.textContent = m ? "TRASH" : "KEEP";
   st.style.background = m ? "var(--trash)" : "var(--keep)"; st.style.color = m ? "#fff" : "#05281a";
+  const bs = $("boxsend"), boxSent = !state.remote && sentToPhone.has(s.id);
+  bs.disabled = boxSent; bs.textContent = boxSent ? "✓ Sent to phone" : "Send to phone";
 }
 function stepBox(d) { const n = box.group.shots.length; box.i = (box.i + d + n) % n; showBox(); }
 $("boxclose").onclick = closeBox;
@@ -824,10 +1583,72 @@ $("boxstage").addEventListener("touchend", e => {
   if (Math.abs(dx) > 60) stepBox(dx < 0 ? 1 : -1);
 }, { passive: true });
 
-/* ---------- downloads to the phone ---------- */
+/* ---------- downloads to the phone & Mac -> phone push ---------- */
 const pickedBytes = () => [...picks].reduce((a, id) => a + (byId.get(id) ? byId.get(id).original : 0), 0);
-$("dl").onclick = () => {
+
+function repaintTiles(ids) {
+  for (const id of ids) {
+    const s = byId.get(id);
+    if (!s) continue;
+    document.querySelectorAll('.tile[data-sid="' + id + '"]').forEach(t => paintTile(t, s));
+  }
+}
+
+function clearPicks() {
+  if (!picks.size) return;
+  const ids = [...picks];
+  picks.clear();
+  repaintTiles(ids);
+  updateStats();
+}
+
+function clearSent() {
+  if (!sentToPhone.size) return;
+  const ids = [...sentToPhone];
+  sentToPhone.clear();
+  repaintTiles(ids);
+  paintBox();
+}
+
+async function sendToPhone(ids) {
+  if (!ids.length) return false;
+  const uniqueIds = [...new Set(ids)];
+  const unsent = uniqueIds.filter(id => !sentToPhone.has(id));
+  const localSkipped = uniqueIds.length - unsent.length;
+  for (const id of uniqueIds) if (sentToPhone.has(id)) picks.delete(id);
+  if (!unsent.length) {
+    repaintTiles(uniqueIds); updateStats(); paintBox();
+    toast("Already sent to your phone.");
+    return false;
+  }
+  if (unsent.length > 500) { toast("Choose 500 photos or fewer for one send."); return false; }
+  try {
+    const r = await post("/api/phone/send", { ids: unsent });
+    if (r.error) { toast(r.error); return false; }
+    state.phone_connected = !!r.connected; paintPhone();
+    for (const id of (r.sent_ids || [])) { sentToPhone.add(id); picks.delete(id); }
+    for (const id of unsent) if (r.count === 0) { sentToPhone.add(id); picks.delete(id); }
+    repaintTiles(uniqueIds); updateStats(); paintBox();
+    const skipped = localSkipped + (r.skipped || 0);
+    if (!r.count) {
+      toast("Already sent to your phone.");
+      return false;
+    }
+    const label = r.count === 1 ? "1 original file" : r.count + " original files";
+    const skipNote = skipped ? " (" + skipped + " already sent, skipped)" : "";
+    toast(r.connected
+      ? "Sent " + label + " (" + fmtSize(r.bytes) + ") to your phone" + skipNote + "."
+      : "Queued " + label + " (" + fmtSize(r.bytes) + ")" + skipNote + " — open the phone link to download.");
+    return true;
+  } catch (e) { toast(e.message); return false; }
+}
+
+$("dl").onclick = async () => {
   const ids = [...picks]; if (!ids.length) return;
+  if (!state.remote) {
+    await sendToPhone(ids);
+    return;
+  }
   if (ids.length === 1) { location.href = "/download/" + ids[0]; return; }
   if (ids.length > 500) return toast("Choose 500 photos or fewer for one download.");
   if (!confirm("Download " + ids.length + " originals (" + fmtSize(pickedBytes()) + ") as one zip file?\n\n" +
@@ -836,13 +1657,165 @@ $("dl").onclick = () => {
   location.href = "/download.zip?ids=" + ids.join(",");
   toast("Download started. Large batches take a while; keep this page open.");
 };
+$("boxsend").onclick = () => sendToPhone([box.group.shots[box.i].id]);
 $("boxopen").onclick = () => window.open("/media/" + box.group.shots[box.i].id, "_blank");
 $("boxdl").onclick = () => { location.href = "/download/" + box.group.shots[box.i].id; };
 
+/* Download a single original file (JPG, PNG, HEIC, MOV, etc.) — never a zip. */
+function downloadOriginal(file) {
+  file.status = "started";
+  if (isIOS) {
+    location.href = "/download/" + file.id;
+  } else {
+    const a = document.createElement("a");
+    a.href = "/download/" + file.id;
+    a.download = file.name || "";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  renderInbox();
+}
+
+function drainInboxQueue() {
+  clearTimeout(inboxDrainTimer);
+  const next = inboxQueue.find(f => f.status === "pending");
+  if (!next) return;
+  downloadOriginal(next);
+  // On Android/desktop, download each remaining original file individually in sequence.
+  // On iOS Safari, wait for the user to confirm each prompt and tap "Download next".
+  if (!isIOS && inboxQueue.some(f => f.status === "pending")) {
+    inboxDrainTimer = setTimeout(drainInboxQueue, 850);
+  }
+}
+
+function renderInbox() {
+  const boxEl = $("inbox");
+  if (!inboxQueue.length) { boxEl.hidden = true; return; }
+  const pending = inboxQueue.filter(f => f.status === "pending");
+  const focusFile = pending[0] || inboxQueue[inboxQueue.length - 1];
+  const thumb = $("inboxthumb");
+  thumb.hidden = false; thumb.onerror = () => { thumb.hidden = true; };
+  thumb.src = "/thumb/" + focusFile.id;
+  const txt = $("inboxtext"); txt.textContent = "";
+  const totalBytes = inboxQueue.reduce((a, f) => a + (f.bytes || 0), 0);
+  if (inboxQueue.length === 1) {
+    txt.append(el("b", null, "From Mac: " + focusFile.name),
+               el("span", null, fmtSize(focusFile.bytes) + " · original file"));
+    $("inboxdl").textContent = "Download";
+    $("inboxorig").hidden = !!focusFile.video;
+    $("inboxlist").hidden = true;
+  } else {
+    const done = inboxQueue.length - pending.length;
+    txt.append(el("b", null, "From Mac: " + inboxQueue.length + " original files (" + fmtSize(totalBytes) + ")"),
+               el("span", null, pending.length
+                 ? (isIOS ? done + " of " + inboxQueue.length + " started · tap Download next for each original"
+                          : "Downloading originals one by one (" + done + "/" + inboxQueue.length + ")…")
+                 : "All " + inboxQueue.length + " originals triggered · tap any file to retry"));
+    $("inboxdl").textContent = pending.length ? "Download next (" + pending.length + " left)" : "Download latest";
+    $("inboxorig").hidden = true;
+    const list = $("inboxlist"); list.textContent = ""; list.hidden = false;
+    for (const f of inboxQueue) {
+      const row = el("div", "inboxitem" + (f.status === "started" ? " done" : ""));
+      row.append(el("span", "iname", (f.status === "started" ? "✓ " : "") + f.name),
+                 el("span", "imeta", fmtSize(f.bytes)));
+      const dlBtn = el("button", null, f.status === "started" ? "Retry" : "Download");
+      dlBtn.onclick = () => downloadOriginal(f);
+      row.appendChild(dlBtn);
+      if (!f.video) {
+        const origBtn = el("button", "ghost", "Original");
+        origBtn.onclick = () => window.open("/media/" + f.id, "_blank");
+        row.appendChild(origBtn);
+      }
+      list.appendChild(row);
+    }
+  }
+  boxEl.hidden = false;
+}
+
+function handleInboxItems(items) {
+  if (!items || !items.length) return;
+  let added = 0;
+  for (const item of items) {
+    const files = item.files || (item.ids || []).map((id, i) => ({
+      id, name: (item.names && item.names[i]) || "file", bytes: item.bytes || 0, video: !!item.video
+    }));
+    for (const f of files) {
+      if (inboxSeenIds.has(f.id)) continue;
+      inboxSeenIds.add(f.id);
+      inboxQueue.push({ id: f.id, name: f.name, bytes: f.bytes, video: !!f.video, status: "pending" });
+      added++;
+    }
+  }
+  if (!added) return;
+  renderInbox();
+  drainInboxQueue();
+}
+
+$("inboxdl").onclick = () => {
+  if (!inboxQueue.length) return;
+  const next = inboxQueue.find(f => f.status === "pending");
+  downloadOriginal(next || inboxQueue[inboxQueue.length - 1]);
+};
+$("inboxorig").onclick = () => {
+  if (!inboxQueue.length) return;
+  const f = inboxQueue[inboxQueue.length - 1];
+  window.open("/media/" + f.id, "_blank");
+};
+$("inboxclose").onclick = () => { clearTimeout(inboxDrainTimer); inboxQueue = []; renderInbox(); };
+
+async function startInboxLoop() {
+  if (inboxRunning || !state.remote) return;
+  inboxRunning = true;
+  try {
+    while (inboxRunning && state.remote) {
+      const url = inboxSeq === null
+        ? "/api/phone/inbox?init=1"
+        : "/api/phone/inbox?after=" + inboxSeq + "&wait=15";
+      const r = await fetch(url, { cache: "no-store" });
+      if (r.status === 403) break;
+      if (!r.ok) { await new Promise(res => setTimeout(res, 2000)); continue; }
+      const data = await r.json();
+      inboxSeq = data.seq;
+      if (data.items && data.items.length) {
+        handleInboxItems(data.items);
+        await new Promise(res => setTimeout(res, 350));
+      }
+    }
+  } catch (e) {
+    if (state.remote) setTimeout(() => { inboxRunning = false; startInboxLoop(); }, 2000);
+    return;
+  }
+  inboxRunning = false;
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && state.remote && !inboxRunning) startInboxLoop();
+});
+
 /* ---------- phone access ---------- */
 function paintPhone() {
-  const b = $("phone"); b.classList.toggle("on", !!state.phone); b.textContent = state.phone ? "Phone: on" : "Phone";
-  $("phonebar").hidden = !state.phone || !!state.remote;
+  const on = !!state.phone && !state.remote;
+  document.body.classList.toggle("phone-on", on);
+  const b = $("phone"); b.classList.toggle("on", !!state.phone);
+  b.textContent = !state.phone ? "Phone" : state.phone_connected ? "Phone: connected" : "Phone: waiting…";
+  $("phonebar").hidden = !on;
+  $("phonestatus").textContent = state.phone_connected ? "Phone connected." : "Phone access is on (waiting for phone).";
+  $("sendkey").hidden = !on;
+  if (!on && !state.remote) { clearPicks(); clearSent(); }
+  else if (typeof updateStats === "function" && byId.size) updateStats();
+  if (on && !phoneStatusTimer) {
+    phoneStatusTimer = setInterval(async () => {
+      if (document.hidden || !state.phone || state.remote) return;
+      try {
+        const s = await getState();
+        if (s.phone !== state.phone || s.phone_connected !== state.phone_connected) {
+          state.phone = s.phone; state.phone_connected = s.phone_connected; paintPhone();
+        }
+      } catch (e) {}
+    }, 4000);
+  } else if (!on && phoneStatusTimer) {
+    clearInterval(phoneStatusTimer); phoneStatusTimer = null;
+  }
 }
 $("phonemanage").onclick = () => openPhoneBox();
 function openPhoneBox() { $("phoneqr").src = "/api/phone/qr.png?" + Date.now(); $("phonebox").classList.add("open"); }
@@ -854,12 +1827,12 @@ $("phone").onclick = async () => {
   try {
     const r = await post("/api/phone", { on: true });
     if (r.error) return toast(r.error);
-    state.phone = true; paintPhone(); openPhoneBox();
+    state.phone = true; state.phone_connected = false; paintPhone(); openPhoneBox();
   } catch (e) { toast(e.message); }
 };
 $("phoneclose").onclick = () => $("phonebox").classList.remove("open");
 $("phoneoff").onclick = async () => {
-  try { await post("/api/phone", { on: false }); state.phone = false; paintPhone(); toast("Phone access is off. The old QR code no longer works."); }
+  try { await post("/api/phone", { on: false }); state.phone = false; state.phone_connected = false; paintPhone(); toast("Phone access is off. The old QR code no longer works."); }
   catch (e) { toast(e.message); }
   $("phonebox").classList.remove("open");
 };
@@ -869,9 +1842,25 @@ $("boxplay").onclick = () => { const v = $("boxstage").querySelector("video"); i
 $("boxstate").onclick = () => toggle(box.group, box.group.shots[box.i].id);
 
 /* ---------- toolbar actions ---------- */
+document.querySelectorAll("[data-pipe]").forEach(b => b.onclick = () => setPipe(b.dataset.pipe));
 document.querySelectorAll("[data-filter]").forEach(b => b.onclick = () => {
-  filter = b.dataset.filter; history.replaceState(null, "", "#" + filter); applyFilter(); });
-if (document.querySelector('[data-filter="' + location.hash.slice(1) + '"]')) filter = location.hash.slice(1);  // keep the tab on reload
+  filter = b.dataset.filter; saveHash(); applyFilter(); });
+document.querySelectorAll("[data-vfilter]").forEach(b => b.onclick = () => {
+  vfilter = b.dataset.vfilter; saveHash(); applyFilter(); });
+{
+  const h = location.hash.slice(1);
+  if (h.startsWith("videos/")) {
+    pipe = "videos";
+    const f = h.slice(7);
+    if (document.querySelector('[data-vfilter="' + f + '"]')) vfilter = f;
+  } else if (h.startsWith("photos/")) {
+    pipe = "photos";
+    const f = h.slice(7);
+    if (document.querySelector('[data-filter="' + f + '"]')) filter = f;
+  } else if (document.querySelector('[data-filter="' + h + '"]')) {
+    filter = h;
+  }
+}
 
 async function saveSettings() {
   try {
@@ -882,6 +1871,47 @@ async function saveSettings() {
 $("threshold").onchange = saveSettings;
 $("window").onchange = saveSettings;
 
+async function saveVideoSettings() {
+  try {
+    state = await post("/api/video/settings", { threshold: +$("vthreshold").value, window: +$("vwindow").value });
+    await loadGroups(true);
+  } catch (e) { toast(e.message); }
+}
+$("vthreshold").onchange = saveVideoSettings;
+$("vwindow").onchange = saveVideoSettings;
+
+$("autotrim").onclick = async () => {
+  const visible = flatView ? flatView.shots : shown.flatMap(g => g.shots);
+  const targets = visible.filter(s => s.vmeta && s.vmeta.needs_trim);
+  if (!targets.length) return;
+  const totalCut = targets.reduce((a, s) => a + (s.vmeta.cut_seconds || 0), 0);
+  if (!confirm("Auto-trim " + targets.length + " video" + (targets.length > 1 ? "s" : "") +
+               " to remove ~" + fmtDur(totalCut) + " of detected junk segments (floor, dark, blur, shake)?\n\n" +
+               "Originals are moved to the Trash and can be undone right after.")) return;
+  const btn = $("autotrim"); btn.disabled = true; btn.textContent = "Trimming…";
+  try {
+    const r = await post("/api/video/autotrim", { ids: targets.map(s => s.id) });
+    mediaVer++;
+    state = await getState();
+    await loadGroups(true);
+    const msg = "Auto-trimmed " + r.trimmed + " video" + (r.trimmed === 1 ? "" : "s") +
+                (r.saved ? " (saved " + fmtSize(r.saved) + ")" : "") +
+                (r.failed ? ". " + r.failed + " failed." : ". Originals moved to Trash.");
+    if (r.undo) toast(msg, "Undo", undoTrash); else toast(msg);
+  } catch (e) { toast(e.message); }
+  btn.disabled = false;
+};
+
+$("markjunk").onclick = () => {
+  const visible = flatView ? flatView.shots : shown.flatMap(g => g.shots);
+  const junks = visible.filter(s => s.vmeta && s.vmeta.junk_clip);
+  for (const s of junks) marks.set(s.id, true);
+  if (flatView) paintGroup(flatView); else shown.forEach(g => paintGroup(g));
+  updateStats();
+  applyFilter();
+  toast("Marked " + junks.length + " accidental junk clip" + (junks.length > 1 ? "s" : "") + " for the Trash.");
+};
+
 $("bestall").onclick = () => {
   if (!shown.length) return;
   const rest = shown.flatMap(g => g.shots.slice(1));
@@ -889,7 +1919,12 @@ $("bestall").onclick = () => {
                rest.length + " to the Trash now?\n\nYou can undo right after, or restore them from the Trash.")) return;
   trashNow(rest, "Kept the best of " + shown.length + " groups, moved " + rest.length + " to the Trash");
 };
-$("clear").onclick = () => { groups.concat([unique, videoSet]).forEach(g => { g.shots.forEach(s => marks.set(s.id, false)); paintGroup(g); }); updateStats(); };
+$("clear").onclick = () => {
+  const list = pipe === "videos" ? videoSet.shots : every.shots;
+  list.forEach(s => marks.set(s.id, false));
+  if (flatView) paintGroup(flatView); else shown.forEach(g => paintGroup(g));
+  updateStats();
+};
 /* Move shots to the Trash now, then offer Undo. */
 async function trashNow(shotsToGo, label) {
   if (!shotsToGo.length) return;
@@ -908,8 +1943,11 @@ async function trashNow(shotsToGo, label) {
 async function undoTrash() {
   try {
     const r = await post("/api/undo");
+    if (r.kind === "trim") mediaVer++;
     state = await getState(); await loadGroups(true);
-    toast(r.restored ? "Put back " + r.restored + " files." + (r.missing ? " " + r.missing + " were no longer in the Trash." : "")
+    toast(r.restored ? (r.kind === "trim" ? "Restored " + r.restored + " original video" + (r.restored > 1 ? "s" : "") + "."
+                                          : "Put back " + r.restored + " files.") +
+                       (r.missing ? " " + r.missing + " were no longer in the Trash." : "")
                      : "Nothing to put back: the Trash may have been emptied.");
   } catch (e) { toast(e.message); }
 }
@@ -917,7 +1955,7 @@ async function undoTrash() {
 $("trash").onclick = async () => {
   const m = marked(); if (!m.length) return;
   const files = m.reduce((a, s) => a + s.files, 0), bytes = m.reduce((a, s) => a + s.size, 0);
-  const wiped = groups.filter(g => g.shots.every(s => marks.get(s.id))).length;
+  const wiped = groups.concat(vgroups).filter(g => g.shots.every(s => marks.get(s.id))).length;
   let msg = "Move " + m.length + " shots (" + files + " files, " + fmtSize(bytes) + ") to the Trash?";
   const vids = m.filter(s => s.video).length;
   if (vids) msg += "\n\nThis includes " + vids + " video" + (vids > 1 ? "s" : "") + ".";
@@ -934,10 +1972,24 @@ document.addEventListener("keydown", e => {
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   const k = e.key.toLowerCase();
   if (box) {
-    if (k === "escape") closeBox();
+    if (k === "escape") {
+      if (trimState && trimState.cutIn != null) { trimState.cutIn = null; renderTrimmer(); }
+      else closeBox();
+    }
+    else if (trimState && e.shiftKey && k === "arrowright") trimState.video.currentTime = Math.min(trimState.duration, trimState.video.currentTime + 1);
+    else if (trimState && e.shiftKey && k === "arrowleft") trimState.video.currentTime = Math.max(0, trimState.video.currentTime - 1);
     else if (k === "arrowright") stepBox(1);
     else if (k === "arrowleft") stepBox(-1);
+    else if (trimState && k === " ") { trimState.video.paused ? trimState.video.play() : trimState.video.pause(); }
+    else if (trimState && k === "[") cutBeforePlayhead();
+    else if (trimState && k === "]") cutAfterPlayhead();
+    else if (trimState && k === "i") markCutIn();
+    else if (trimState && k === "o") markCutOut();
+    else if (trimState && k === "c") toggleAtPlayhead();
+    else if (trimState && k === "t") splitAtPlayhead();
+    else if (trimState && k === "z") undoTrimEdit();
     else if (k === "x" || k === "d") toggle(box.group, box.group.shots[box.i].id);
+    else if (k === "s" && !state.remote && state.phone) sendToPhone([box.group.shots[box.i].id]);
     else return;
     return e.preventDefault();
   }
